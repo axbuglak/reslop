@@ -112,7 +112,20 @@ Set `editor` to `nvim`, `vim` or `custom` (with `custom editor command`, for exa
 - A program that is not found shows `nvim not found` and the built-in editor opens. A program that exits with an error shows its code.
 - When reslop may not write (`-r`, or a commit, pull request or merge request view), the program gets a copy of the file in a temporary folder, with `-R` for nvim and vim, so nothing can reach the real file. On a diff there it opens the two sides of the hunk with `-d`. The folder is removed when the program exits.
 
-Some settings (`keys.map`) are stored now and used by later releases.
+### Keymaps
+
+`keys.map` is `default` or `vim`. The `vim` keymap adds keys and removes none: the arrows, `p`, `n` and the other keys keep working.
+
+| Key       | Does                                                                                                                        |
+| --------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `j` `k`   | next and previous row of a list; scroll a diff, a file and a log                                                            |
+| `h` `l`   | left and right: folders and files, commands and runs, the CLI and the runs of an agent, previous and next block, repo tiles |
+| `g g` `G` | top and bottom (`g` waits 0.4 s for the second `g`)                                                                         |
+| `L`       | what `l` does in the default keymap on the npm, package and agents screens: clean up logs, update to latest, log in         |
+
+Text boxes always type letters: the editors, the find and import boxes, the tasks screen, the task box of the agents screen and the text rows of the settings page. The footer shows the keys of the active keymap.
+
+In both keymaps `l` no longer changes the theme, and the theme button is gone from the dashboard and the repos screen. Change the theme on the settings page.
 
 ### npm checks and updates
 

@@ -122,15 +122,12 @@ test('ctrl+d and a checkbox click toggle a task', async () => {
   assert.equal(session.notes.tasks[0].done, true);
 });
 
-test('l toggles the theme and is typed as text while composing', async () => {
+test('l no longer changes the theme and is typed as text', async () => {
   const { session } = await openSession([sampleItem('a.js')]);
   try {
     session.pushInput('l');
-    assert.equal(themeName(), 'light');
-    assert.equal(session.status, 'light');
-    session.pushInput('l');
     assert.equal(themeName(), 'dark');
-    assert.equal(session.status, 'dark');
+    assert.equal(session.status, '');
     session.dispatch('blockTask');
     press(session, 'l');
     assert.equal(session.mode, 'compose');

@@ -170,7 +170,7 @@ test('the dashboard pads below the header and above the footer', async () => {
     assert.equal(rows[1].trim(), '');
     assert.match(rows[2], /files/);
     const footer = rows.findIndex((row) =>
-      /🢐esc {2}light.*files {2}diffs/.test(row),
+      /🢐esc {2}pull.*files {2}diffs/.test(row),
     );
     assert.ok(footer > 2);
     assert.equal(rows[footer - 2].trim(), '');

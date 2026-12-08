@@ -12,6 +12,11 @@
   - Edit a copy with `-R` when reslop is read-only or the view has no worktree
   - Offer nvim and vim in the settings only when they are on `PATH`
   - Keep the terminal in a good state when the program fails: pause and resume leave and enter the screen, stop painting, and drop a half-read key
+- Vim keymap
+  - Add `keys.map = vim`: `h j k l` move like the arrows, `g g` goes to the top and `G` to the bottom; the arrows, `p` and `n` keep working
+  - Move `l` to `L` in the vim keymap on the npm, package and agents screens (cleanup, latest, login), and show the key of the active keymap in the footer
+  - Breaking: `l` no longer changes the theme in either keymap, and the `light` button is gone from the dashboard and repos footers; change the theme on the settings page
+  - In the vim keymap `j` and `k` scroll a diff instead of jumping to the next block; `h` and `l` pick the previous and next block
 - Faster start
   - Do not run `npm audit` and `npm outdated` unless `npm.audit` or `npm.outdated` is on; the two are separate
   - Keep their reports on disk for `npm.ttlMinutes` (720 by default), until `package.json` or `package-lock.json` changes

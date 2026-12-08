@@ -302,14 +302,14 @@ test('secondary screens lead the hint line with 🢐esc', () => {
   assert.match(plain({ pane: 'diff' }), /^ 🢐esc {2}/);
   assert.match(
     plain({ pane: 'dashboard' }),
-    /^ 🢐esc {2}light {2}pull {2}push.*files {2}diffs/,
+    /^ 🢐esc {2}pull {2}push.*files {2}diffs/,
   );
   assert.match(plain({ pane: 'dashboard' }), /run {2}npm\s/);
   const commits = plain({ pane: 'commits' });
   assert.match(commits, /insert {2}edit {2}update {2}delete {2}view/);
   assert.match(commits, /pull {2}push/);
   assert.equal(commits.includes('apply'), false);
-  assert.match(plain({ pane: 'repos' }), /^ 🢐esc {2}light/);
+  assert.match(plain({ pane: 'repos' }), /^ 🢐esc {2}insert {2}delete/);
   assert.ok(!plain({ pane: 'repos' }).includes('files'));
   const output = footerOf({ pane: 'npm', npmView: true });
   assert.match(stripAnsi(output.rows.at(-1)), /^ 🢐esc {2}/);
