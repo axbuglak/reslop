@@ -1147,3 +1147,88 @@ test('a directory without package files does not ask npm', async () => {
     repo.cleanup();
   }
 });
+
+const reportSpy = () => {
+  const asked = [];
+  const report = async (top, kind) => {
+    asked.push(kind);
+    return new Map();
+  };
+  return { asked, report };
+};
+
+const npmProject = () => {
+  const repo = makeRepo();
+  const deps = { lodash: '^4.17.20' };
+  repo.write('app.js', 'const _ = require("lodash");\n');
+  repo.write('package.json', pkgLib(deps));
+  repo.write('package-lock.json', lockV3(deps, { lodash: '4.17.20' }));
+  repo.git(['add', '.']);
+  repo.git(['commit', '-m', 'init']);
+  repo.write('app.js', 'const _ = require("lodash");\n_.noop();\n');
+  return repo;
+};
+
+test('loadExtras asks only for the reports that are switched on', async () => {
+  const repo = npmProject();
+  try {
+    const loaded = await load(repo.dir, [], { deferExtras: true });
+    const none = reportSpy();
+    await loadExtras(loaded, { report: none.report });
+    assert.deepEqual(none.asked, []);
+    const audit = reportSpy();
+    await loadExtras(loaded, { audit: true, outdated: false, ...audit });
+    assert.deepEqual(audit.asked, ['audit']);
+    const outdated = reportSpy();
+    await loadExtras(loaded, { outdated: true, report: outdated.report });
+    assert.deepEqual(outdated.asked, ['outdated']);
+    const both = reportSpy();
+    await loadExtras(loaded, { audit: true, report: both.report });
+    assert.deepEqual(both.asked.sort(), ['audit', 'outdated']);
+  } finally {
+    repo.cleanup();
+  }
+});
+
+test('loadExtras takes the reports it was given without asking', async () => {
+  const repo = npmProject();
+  try {
+    const loaded = await load(repo.dir, [], { deferExtras: true });
+    const spy = reportSpy();
+    const found = await loadExtras(loaded, {
+      audit: true,
+      outdated: true,
+      auditMap: new Map(),
+      outdatedMap: new Map(),
+      report: spy.report,
+    });
+    assert.deepEqual(spy.asked, []);
+    assert.equal(found.pending, false);
+  } finally {
+    repo.cleanup();
+  }
+});
+
+test('a load with no reports switched on is not pending', async () => {
+  const repo = npmProject();
+  try {
+    const loaded = await load(repo.dir, [], { deferExtras: true });
+    assert.equal(loaded.pending, false);
+    const audit = await load(repo.dir, [], { audit: true, outdated: false });
+    assert.equal(audit.pending, true);
+  } finally {
+    repo.cleanup();
+  }
+});
+
+test('collectReport is null, not empty, when npm cannot run', async () => {
+  const repo = npmProject();
+  try {
+    const abort = new AbortController();
+    abort.abort();
+    const found = await gitDeps.collectReport(repo.dir, 'audit', abort.signal);
+    assert.equal(found, null);
+  } finally {
+    repo.cleanup();
+  }
+});

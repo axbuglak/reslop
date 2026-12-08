@@ -1237,3 +1237,19 @@ test('find marks path matches and the active one is stronger', () => {
   assert.match(header.text, /demo: files/);
   assert.equal(header.raw.includes(bg(THEME.searchOnBg)), false);
 });
+
+test('the packages footer offers the npm check as ^refresh', () => {
+  const base = { repoName: 'demo', counts: {}, status: '', scroll: 0 };
+  const data = {
+    ready: true,
+    hasManifest: true,
+    deps: 0,
+    modules: { bytes: 0, count: 0, packages: [] },
+  };
+  const frame = render.renderFrame(
+    { ...base, pane: 'packages', packages: data, packagesCursor: 0 },
+    { width: 100, height: 12, color: false },
+  );
+  const footer = frame.rows.slice(-3).map(stripAnsi).join('\n');
+  assert.match(footer, /latest +\^refresh/);
+});

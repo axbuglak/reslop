@@ -205,6 +205,7 @@ const KEY_ACTIONS = [
   ['delete', 'packages', 'packageDrop'],
   ['w', 'packages', 'packageWanted'],
   ['l', 'packages', 'packageLatest'],
+  ['ctrl-r', 'packages', 'packageCheck'],
   ['c', 'npm', 'dashCommits'],
   ['ctrl-r', 'tasks', 'taskDrop'],
   ['ctrl-i', 'tasks', 'taskImport'],
@@ -338,6 +339,7 @@ test('button words and letters name the bound keys', () => {
   assert.equal(actions.buttonWord('blockTask'), '^task');
   assert.equal(actions.buttonWord('packageWanted'), 'wanted');
   assert.equal(actions.buttonWord('packageLatest'), 'latest');
+  assert.equal(actions.buttonWord('packageCheck'), '^refresh');
   const dashOff = disabledActions('dashboard', null);
   assert.equal(dashOff.includes('pull'), false);
   assert.equal(dashOff.includes('push'), false);

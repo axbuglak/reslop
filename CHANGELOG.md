@@ -6,6 +6,13 @@
   - Add a settings page, opened with `,`
   - Keep settings in a global file and in `.reslop` per repo; the repo wins
   - Switch dashboard tiles off in the settings
+- Faster start
+  - Do not run `npm audit` and `npm outdated` unless `npm.audit` or `npm.outdated` is on; the two are separate
+  - Keep their reports on disk for `npm.ttlMinutes` (720 by default), until `package.json` or `package-lock.json` changes
+  - Add `^r` on the package screen to check npm now
+  - Skip the npm check of every repository on the repos screen when the settings are off
+  - Do not keep a report of a check that could not run
+  - Make `update.check` switch off the registry request for updates
 
 ## [0.3.6][] - 2026-11-14
 

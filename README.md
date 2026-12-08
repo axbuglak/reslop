@@ -103,7 +103,15 @@ Settings live in two files. A value in `.reslop` of the repo wins over the same 
 }
 ```
 
-Some settings (`editor.program`, `keys.map`, `npm.*`, `update.check`) are stored now and used by later releases.
+Some settings (`editor.program`, `keys.map`) are stored now and used by later releases.
+
+### npm checks and updates
+
+`npm audit` and `npm outdated` are slow, so reslop does not run them by default: the dashboard opens at once and the package screen shows what the manifest and lockfile hold. Switch them on in the settings (`npm.audit`, `npm.outdated`), or press `^r` on the package screen to run both once. Each one is independent: with only `npm.audit` on, the outdated report is not asked for.
+
+The reports are kept on disk, one file for each project, in `$XDG_CACHE_HOME/reslop`, `%LOCALAPPDATA%\reslop` on Windows, else `~/.cache/reslop`. A kept report is used while it is younger than `npm.ttlMinutes` (720 by default) and `package.json` and `package-lock.json` have not changed; a report that came from disk is not written back, so it does not live longer than the TTL. `^r` always asks npm. A check that could not run (npm missing, timeout) is not kept. A check that npm answered with an error, such as an offline `npm audit`, is kept as "nothing found" until the TTL ends or the lockfile changes; press `^r` to ask again.
+
+With `update.check` off, reslop makes no request to the npm registry for its own updates.
 
 ## Agents
 

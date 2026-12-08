@@ -10,6 +10,8 @@ const { version } = require('../package.json');
 const { createGitRepo } = require('../lib/git/git.js');
 const helpers = require('./helpers.js');
 const { makeRepo, sampleHunk, fakeProc, tempDir, removeTree } = helpers;
+const { stopSession } = helpers;
+const { setTheme } = require('../lib/term/ansi.js');
 
 const PR_URL = 'https://github.com/acme/app/pull/123';
 const MR_URL = 'https://gitlab.com/acme/app/-/merge_requests/123';
@@ -410,6 +412,54 @@ test('a local session without paths opens on the dashboard', async () => {
     const rev = await loadSession(proc, {}, parseArgv(['HEAD']));
     assert.equal(rev.pane, 'files');
   } finally {
+    repo.cleanup();
+  }
+});
+
+test('a session reads the settings and the npm cache at start', async () => {
+  const repo = makeRepo();
+  const home = tempDir('reslop-cli-home-');
+  try {
+    repo.write('a.js', 'one\n');
+    repo.git(['add', '.']);
+    repo.git(['commit', '-m', 'first']);
+    const saved = { keys: { map: 'vim' }, npm: { audit: true } };
+    fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify(saved));
+    const proc = fakeProc(repo.dir);
+    const deps = {
+      settingsEnv: { RESLOP_CONFIG_DIR: home },
+      npmCache: { env: { XDG_CACHE_HOME: home } },
+    };
+    const session = await loadSession(proc, deps, parseArgv([]));
+    assert.equal(session.keymap, 'vim');
+    assert.equal(session.npmSettings, true);
+    assert.equal(session.audit, true);
+    assert.equal(session.outdated, false);
+    assert.deepEqual(session.npmCache, deps.npmCache);
+    stopSession(session);
+  } finally {
+    setTheme('dark');
+    fs.rmSync(home, { recursive: true, force: true });
+    repo.cleanup();
+  }
+});
+
+test('a session has the npm checks off when nothing is saved', async () => {
+  const repo = makeRepo();
+  const home = tempDir('reslop-cli-home-');
+  try {
+    repo.write('a.js', 'one\n');
+    repo.git(['add', '.']);
+    repo.git(['commit', '-m', 'first']);
+    const proc = fakeProc(repo.dir);
+    const deps = { settingsEnv: { RESLOP_CONFIG_DIR: home } };
+    const session = await loadSession(proc, deps, parseArgv([]));
+    assert.equal(session.audit, false);
+    assert.equal(session.outdated, false);
+    assert.ok(session.npmCache);
+    stopSession(session);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
     repo.cleanup();
   }
 });
