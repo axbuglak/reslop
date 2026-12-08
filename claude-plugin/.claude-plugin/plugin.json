@@ -1,0 +1,11 @@
+{
+  "name": "reslop",
+  "description": "Open reslop to review the changes of this project from Claude Code",
+  "author": {
+    "name": "Timur Shemsedinov",
+    "email": "timur.shemsedinov@gmail.com"
+  },
+  "homepage": "https://github.com/tshemsedinov/reslop",
+  "repository": "https://github.com/tshemsedinov/reslop",
+  "license": "MIT"
+}

@@ -4,6 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { EventEmitter } = require('node:events');
 
 const { run, parseArgv, resolveScope, loadSession } = require('../lib/cli.js');
 const { version } = require('../package.json');
@@ -229,6 +230,72 @@ test('parseArgv accepts -r and -v and rejects removed switches', () => {
   for (const flag of unknown) {
     const message = `unknown option ${flag}`;
     assert.throws(() => parseArgv([flag]), new RegExp(message));
+  }
+});
+
+test('parseArgv reads open as the first word only', () => {
+  assert.equal(parseArgv([]).open, false);
+  const opened = parseArgv(['open', '-r', 'HEAD']);
+  assert.equal(opened.open, true);
+  assert.equal(opened.readOnly, true);
+  assert.deepEqual(opened.paths, ['HEAD']);
+  const later = parseArgv(['lib', 'open']);
+  assert.equal(later.open, false);
+  assert.deepEqual(later.paths, ['lib', 'open']);
+  assert.throws(() => parseArgv(['open', '--x']), /unknown option --x/);
+});
+
+test('reslop open prints the line to type outside tmux and macOS', async () => {
+  const dir = tempDir('reslop-open-');
+  try {
+    const argv = ['node', 'reslop', 'open', 'HEAD~1'];
+    const proc = fakeProc(dir, { argv });
+    const spawned = [];
+    const spawn = (...call) => spawned.push(call);
+    const code = await run(proc, { platform: 'linux', spawn });
+    assert.equal(code, 0);
+    assert.equal(proc.stdoutText(), '! reslop HEAD~1\n');
+    assert.equal(spawned.length, 0);
+  } finally {
+    removeTree(dir);
+  }
+});
+
+test('reslop open starts a tmux pane in the folder', async () => {
+  const dir = tempDir('reslop-open-');
+  try {
+    const argv = ['node', 'reslop', 'open', '-r'];
+    const proc = fakeProc(dir, { argv, env: { TMUX: '1' } });
+    const calls = [];
+    const spawn = (cmd, args) => {
+      calls.push({ cmd, args });
+      const child = new EventEmitter();
+      setImmediate(() => child.emit('close', 0));
+      return child;
+    };
+    const code = await run(proc, { platform: 'linux', spawn });
+    assert.equal(code, 0);
+    assert.equal(calls[0].cmd, 'tmux');
+    assert.deepEqual(calls[0].args.slice(0, 4), [
+      'split-window',
+      '-h',
+      '-c',
+      dir,
+    ]);
+    assert.equal(calls[0].args[4], 'reslop -r');
+  } finally {
+    removeTree(dir);
+  }
+});
+
+test('the usage line names reslop open', async () => {
+  const dir = tempDir('reslop-open-');
+  try {
+    const proc = fakeProc(dir, { argv: ['node', 'reslop', 'open', '-x'] });
+    assert.equal(await run(proc, {}), 1);
+    assert.match(proc.stderrText(), /reslop open \[-r\]/);
+  } finally {
+    removeTree(dir);
   }
 });
 

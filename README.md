@@ -135,6 +135,28 @@ The reports are kept on disk, one file for each project, in `$XDG_CACHE_HOME/res
 
 With `update.check` off, reslop makes no request to the npm registry for its own updates.
 
+## Claude Code
+
+`reslop open [-r] [path-or-commit]` opens reslop in another terminal and returns at once. It takes the same `-r` and path or commit as `reslop`. It is what the Claude Code command runs, because a Claude Code command has no terminal of its own and cannot host the reslop screen. It picks the first place that works:
+
+1. Inside tmux (the `TMUX` environment variable is set): a new tmux pane that runs `reslop` in the current folder.
+2. On macOS: a new Terminal window that runs `reslop` in the current folder, started with `osascript`. Only Terminal.app is supported, not iTerm2 or others.
+3. Otherwise it prints `! reslop` (with the arguments), a line to type at the prompt of Claude Code, where `!` runs it in your own terminal.
+
+If the pane or the window cannot be opened, it prints the `! reslop` line as well. A folder literally named `open` must be written `./open`, or `reslop open` takes it as this command.
+
+The folder `claude-plugin/` of this repository is a Claude Code plugin with one command, `/reslop:diff`. It runs `reslop open` with the arguments you give it, for example `/reslop:diff -r` or `/reslop:diff 7ac260c`. It is not in the npm package, so install it from a clone of the repository:
+
+```sh
+git clone https://github.com/tshemsedinov/reslop
+cd your-project
+claude --plugin-dir /path/to/reslop/claude-plugin
+```
+
+Run `/reload-plugins` in a running session to pick up a change. `reslop` itself must be on `PATH`. A marketplace install (`/plugin install reslop@<marketplace>`) is possible if the folder is published as a marketplace, but that is not set up here.
+
+The command is `/reslop:diff`, not `/diff`. The plugin cannot replace the built-in `/diff` of Claude Code. The documentation describes no way for a plugin to take over the name of a built-in command: plugin commands get the plugin name as a prefix, the built-in `/diff` is itself a mod (`cc-plugin-diff`), and a mod that registers a command with a taken name is refused. This is a reading of the documentation; it was not tried in a real Claude Code session. `claude plugin validate ./claude-plugin` passes, and the plugin has not been loaded in a session.
+
 ## Agents
 
 reslop runs a plan in an agent over the [Agent Client Protocol](https://agentclientprotocol.com). An agent is listed as available when the command that serves ACP is on `PATH`:

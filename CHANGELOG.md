@@ -24,6 +24,10 @@
   - Skip the npm check of every repository on the repos screen when the settings are off
   - Do not keep a report of a check that could not run
   - Make `update.check` switch off the registry request for updates
+- Claude Code command
+  - Add `reslop open [-r] [path-or-commit]`: open reslop in a tmux pane, else in a new Terminal window on macOS, else print `! reslop` to type in Claude Code; print that line too when the pane or window cannot be opened
+  - Add the plugin `claude-plugin/` with the command `/reslop:diff`, for `claude --plugin-dir`; it is not in the npm package
+  - It cannot replace the built-in `/diff`: Claude Code documents no way for a plugin to take over a built-in command name
 
 ## [0.3.6][] - 2026-11-14
 
