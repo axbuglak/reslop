@@ -6,6 +6,12 @@
   - Add a settings page, opened with `,`
   - Keep settings in a global file and in `.reslop` per repo; the repo wins
   - Switch dashboard tiles off in the settings
+- Editing in nvim or vim
+  - Open nvim, vim or a custom command in the same terminal for `e` and for the `where` of a task, when `editor.program` says so
+  - Read a change in `nvim -d` with both sides of the hunk
+  - Edit a copy with `-R` when reslop is read-only or the view has no worktree
+  - Offer nvim and vim in the settings only when they are on `PATH`
+  - Keep the terminal in a good state when the program fails: pause and resume leave and enter the screen, stop painting, and drop a half-read key
 - Faster start
   - Do not run `npm audit` and `npm outdated` unless `npm.audit` or `npm.outdated` is on; the two are separate
   - Keep their reports on disk for `npm.ttlMinutes` (720 by default), until `package.json` or `package-lock.json` changes

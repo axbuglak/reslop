@@ -162,3 +162,20 @@ test('the cursor stays inside the list', async (t) => {
   for (let i = 0; i < 100; i++) press(ui, 'down');
   assert.equal(ui.nav.settingsCursor, ui.settings.rows().length - 1);
 });
+
+test('the editor row skips nvim and vim not on PATH', async (t) => {
+  const { ui, home } = await open(t);
+  const have = new Set(['vim']);
+  ui.external.find = (name) => (have.has(name) ? `/usr/bin/${name}` : '');
+  press(ui, ',');
+  moveTo(ui, 'editor.program');
+  press(ui, 'enter');
+  assert.equal(readGlobal(home).editor.program, 'vim');
+  press(ui, 'enter');
+  assert.equal(readGlobal(home).editor.program, 'custom');
+  press(ui, 'enter');
+  assert.equal(readGlobal(home).editor.program, 'built-in');
+  have.add('nvim');
+  press(ui, 'enter');
+  assert.equal(readGlobal(home).editor.program, 'nvim');
+});

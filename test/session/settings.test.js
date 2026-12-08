@@ -219,3 +219,16 @@ test('next choice cycles enums and flips booleans', () => {
   const ttl = settings.entryOf('npm.ttlMinutes');
   assert.equal(settings.nextChoice(ttl, 10080), 15);
 });
+
+test('nextChoice skips the values that cannot be used', () => {
+  const { entryOf, nextChoice } = settings;
+  const entry = entryOf('editor.program');
+  const usable = (value) => value !== 'nvim';
+  assert.equal(nextChoice(entry, 'built-in', usable), 'vim');
+  assert.equal(nextChoice(entry, 'custom', usable), 'built-in');
+  assert.equal(nextChoice(entry, 'built-in'), 'nvim');
+  assert.equal(
+    nextChoice(entry, 'vim', () => false),
+    'vim',
+  );
+});

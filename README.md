@@ -103,7 +103,16 @@ Settings live in two files. A value in `.reslop` of the repo wins over the same 
 }
 ```
 
-Some settings (`editor.program`, `keys.map`) are stored now and used by later releases.
+### Editing in nvim or vim
+
+Set `editor` to `nvim`, `vim` or `custom` (with `custom editor command`, for example `code -w`) and `e` opens that program in the same terminal instead of the built-in editor. reslop leaves the screen while the program runs and comes back, with the files and diffs read again, when it exits. The page offers `nvim` and `vim` only when they are on `PATH`. With `built-in`, the default, nothing changes.
+
+- `e` on the files screen, in the file view and in a diff, and `Ctrl+W` on a task's `where`, open the file at `+line`: the cursor row in the file view, the first changed line of the block in a diff.
+- A command is split on spaces, with `'` and `"` for words that hold spaces, and started without a shell. The file and `+line` are appended.
+- A program that is not found shows `nvim not found` and the built-in editor opens. A program that exits with an error shows its code.
+- When reslop may not write (`-r`, or a commit, pull request or merge request view), the program gets a copy of the file in a temporary folder, with `-R` for nvim and vim, so nothing can reach the real file. On a diff there it opens the two sides of the hunk with `-d`. The folder is removed when the program exits.
+
+Some settings (`keys.map`) are stored now and used by later releases.
 
 ### npm checks and updates
 
