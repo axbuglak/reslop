@@ -2,6 +2,11 @@
 
 ## [Unreleased][unreleased]
 
+- Settings
+  - Add a settings page, opened with `,`
+  - Keep settings in a global file and in `.reslop` per repo; the repo wins
+  - Switch dashboard tiles off in the settings
+
 ## [0.3.6][] - 2026-11-14
 
 - Support a dashboard that visualizes projects in a git monorepo

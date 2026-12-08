@@ -86,6 +86,25 @@ Any Markdown file in `.plan/` or `specs/` opens as a plan, and reslop changes on
 
 The title line takes an optional ID (one letter and a number, one commit per ID) and priority (`high`, `low`). The fields are `where`, `problem`, `evidence`, `expected`, `do`, `constraints`, `check`, `related`, and `result`, which the agent writes. On the tasks screen, `Insert` adds a task below, `Tab` and `Shift+Tab` open the fields of one task or all of them, `Tab` while editing completes a field name, `Space` ticks a task or a check, `Enter` on `where` opens the file, `s` adds or jumps to a section, `#` numbers open tasks, and `e` edits the file as Markdown.
 
+## Settings
+
+Press `,` to open the settings page. `Enter` or `Space` changes a value, `Tab` switches where it is written (global or this repo), and `Delete` removes the value at that level so the one below shows through.
+
+Settings live in two files. A value in `.reslop` of the repo wins over the same value in the global file, key by key:
+
+- global: `$XDG_CONFIG_HOME/reslop/settings.json`, `%APPDATA%\reslop\settings.json` on Windows, else `~/.config/reslop/settings.json`; set `RESLOP_CONFIG_DIR` to use another folder
+- repo: `.reslop` in the repository root
+
+```json
+{
+  "general": { "theme": "light" },
+  "editor": { "mode": "side-by-side", "lineNumbers": true },
+  "dashboard": { "tiles": { "agents": false } }
+}
+```
+
+Some settings (`editor.program`, `keys.map`, `npm.*`, `update.check`) are stored now and used by later releases.
+
 ## Agents
 
 reslop runs a plan in an agent over the [Agent Client Protocol](https://agentclientprotocol.com). An agent is listed as available when the command that serves ACP is on `PATH`:
