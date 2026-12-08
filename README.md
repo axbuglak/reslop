@@ -42,6 +42,19 @@ npm i -g reslop
 Works on Linux, macOS, and Windows. On Windows use Windows Terminal.
 Requires Node.js `>=18.15.0`.
 
+To run the version in a clone of this repository (for a branch that is not published yet), link it as the global `reslop`:
+
+```bash
+git clone https://github.com/tshemsedinov/reslop
+cd reslop
+git checkout feat/settings-nvim-vim
+npm install
+npm link
+reslop -v
+```
+
+`npm link` puts `reslop` on your `PATH` and points it at the clone, so a later `git pull` is picked up without a new install. `npm unlink -g reslop` removes it.
+
 ## Usage
 
 - `reslop` opens the live dashboard of this repository; press a block key to open its screen
