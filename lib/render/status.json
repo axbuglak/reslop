@@ -80,6 +80,16 @@
     "exit ",
     "model ",
     "updated ",
-    "installed "
+    "installed ",
+    "fetching ",
+    "committing ",
+    "pushing to ",
+    "pushed to ",
+    "merged on ",
+    "merge dropped",
+    "resolved ",
+    "already resolved ",
+    "no conflict is left",
+    "#"
   ]
 }

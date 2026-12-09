@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const conflicts = require('../../lib/diff/conflicts.js');
 const { parseConflicts, formatParts, conflictBlocks } = conflicts;
 const { countConflicts, hasConflicts, resolveBlock, resolveAll } = conflicts;
+const { conflictLines } = conflicts;
 
 const PLAIN = [
   'top',
@@ -188,4 +189,32 @@ test('an unknown choice is refused', () => {
 test('a block that does not exist is refused', () => {
   assert.throws(() => resolveBlock(PLAIN, 5, 'pr'), /no conflict block 5/);
   assert.throws(() => resolveBlock('a\n', 0, 'pr'), /no conflict block 0/);
+});
+
+test('the shown lines name the role of each line and the block spans', () => {
+  const { lines, spans } = conflictLines(DIFF3);
+  const roles = lines.map((line) => line.role);
+  assert.deepEqual(roles, [
+    'text',
+    'open',
+    'pr',
+    'ancestor',
+    'ancestor',
+    'mark',
+    'base',
+    'close',
+    'text',
+  ]);
+  assert.deepEqual(spans, [{ first: 1, last: 7 }]);
+  assert.equal(lines[2].text, 'pr');
+  assert.equal(lines[2].no, 3);
+  assert.equal(lines[0].block, -1);
+  assert.equal(lines[6].block, 0);
+});
+
+test('the shown lines have no line end, also with CRLF', () => {
+  const { lines } = conflictLines(PLAIN.replaceAll('\n', '\r\n'));
+  assert.ok(lines.every((line) => !line.text.includes('\r')));
+  assert.equal(conflictLines(PLAIN).spans.length, 2);
+  assert.deepEqual(conflictLines('').lines, []);
 });

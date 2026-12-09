@@ -22,6 +22,7 @@ Review → Plan → Repair → Verify
 - File-scope review mode: not just diffs, with an editor mode
 - Stage, unstage, or revert each contiguous block of diff lines, and discard all uncommitted changes of a file with `D`
 - Resolve text conflicts with `s`, then choose `o` (ours), `t` (theirs), or `b` (both); the resolved file is staged
+- List the pull and merge requests of the repository, and resolve their merge conflicts block by block in a separate worktree, with a confirmation before the commit and before the push
 - Auto-reload local diffs when files change, keeping the current screen
 - Import GitHub PR and GitLab MR review comments, and GitHub/GitLab issues, into tasks and the local plan
 - Commit list: brief and full, view a commit's diff, commit, update, amend, squash a range, apply a fixup onto its target, edit, fixup, and delete
@@ -105,6 +106,40 @@ In a diff, `←` and `→` (`h` and `l` in the vim keymap) step through the chan
 `D` discards all uncommitted changes of the file, staged and not staged: a tracked file goes back to `HEAD`, an untracked file is deleted, and a deleted file is restored. reslop first asks `discard all changes in <file>?` and does nothing until you answer `y`. `D` works on the files screen, in a diff and in the file view, and the next file is selected afterwards.
 
 None of these write in `-r`, in a commit view or in a pull request or merge request view: the buttons are dimmed and the keys do nothing. `e` opens the change in nvim or vim at its line, see below.
+
+## Pull requests
+
+Press `o` on the dashboard for the list of pull requests (merge requests on GitLab) of the `origin` remote of the repository, or of the first remote when there is no `origin`. The tile asks the host for nothing: the request is made when the screen opens. Each row shows the number, title, author, branches, state, age and whether it conflicts with its base.
+
+- `Enter` opens the row in the pull request view, with its changes and comments; `Esc` goes back to the list
+- `tab` goes open, closed and all, `^r` asks the host again, `Esc` leaves the list
+- `pr.state`, `pr.limit` and `pr.ttlMinutes` (5 by default) set the filter the list opens on, how many rows it keeps and for how long it is kept on disk; `dashboard.tiles.prs` switches the tile off
+
+The token comes from the environment and is sent only to the host: `GITHUB_TOKEN` or `GH_TOKEN` for GitHub, `GITLAB_TOKEN` or `GL_TOKEN` for GitLab. It is never shown, logged or kept in the cache. The list works without it for a public repository, but GitHub gives the conflict state only through GraphQL, which needs a token: without it the column reads `unknown`.
+
+### Resolving conflicts
+
+`R` on a row, or in the view of an open pull request, merges the base branch into the pull request in a **separate git worktree**, `<git-dir>/reslop/pr-N`, on the branch `reslop/pr-N`. The head and the base are fetched into `refs/reslop/`. Your working tree, your index and your branches are not touched. `R` is dimmed in `-r` and for a pull request that is not open. In the pull request view it is offered unless the pull request is `clean`.
+
+The conflicted files are listed with what is left in each. `Enter` opens a text file with its markers:
+
+| key     | action                                                             |
+| ------- | ------------------------------------------------------------------ |
+| `1`     | take the PR side of the block                                      |
+| `2`     | take the base side of the block                                    |
+| `3`     | keep both, the PR first                                            |
+| `4`     | keep both, the base first                                          |
+| `e`     | open nvim or vim at the marker line (see `editor` in the settings) |
+| `n` `p` | next and previous block                                            |
+| `Esc`   | back to the list of files                                          |
+
+In the list of files, `1` and `2` take that side of the **whole file**, which is how a binary file, or a file that one side deleted, is resolved; `3` and `4` need a text file. A file is staged as soon as no marker is left in it, also after an edit in nvim. A file that is resolved stays in the list.
+
+After the last conflict `Enter` shows the files the merge changes. reslop asks `commit the merge?` and then `push to <remote>/<branch>?`, and does nothing until you answer `y`. It never uses `--force`, never pushes to the base branch, and never pushes to a fork: the result of a pull request from a fork stays on `reslop/pr-N` for you to use. When the push is not made, the merge stays on `reslop/pr-N` and the worktree and the refs are removed. `Esc` on the list of files drops the merge (it asks first when a file is already resolved); a merge that an earlier run left behind is offered to continue or discard.
+
+`-r` blocks every write of this: the worktree, the merge and the push.
+
+Not done: approving, commenting and merging on the host, a rebase, a force push, pushing to a fork, and hosts other than GitHub and GitLab. A repository with no remote cannot be merged.
 
 ## Settings
 

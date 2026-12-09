@@ -47,11 +47,17 @@
   - Show `conflicts`, `clean` or `unknown` for each open pull request; GitHub gives it only through GraphQL, so without `GITHUB_TOKEN` or `GH_TOKEN` it reads `unknown`
   - Keep the list in memory and on disk for `pr.ttlMinutes` (5 by default), cut it at `pr.limit` rows and open on `pr.state`; a token is never shown, logged or kept in the cache
   - Switch the tile off with `dashboard.tiles.prs`
-- Pull request conflicts (no screen yet)
+- Pull request conflicts
   - Add the git layer that merges the base branch into a pull request in a worktree of its own, `<git-dir>/reslop/pr-N`, on the branch `reslop/pr-N`; the head and the base are fetched into `refs/reslop/`, and the working tree, the index and the branches of the user are never changed
   - List the conflicted files with their kind (text, binary, deleted by one side), take the PR side or the base side of a whole file, stage a resolved file, commit the merge with the message git made, and push it without a force and never to the base branch
   - Add a parser of conflict markers that resolves one block at a time: take the PR side, the base side, or both in either order; it reads the plain and the diff3 form and keeps CRLF, a missing final newline and every line outside the blocks as they were
   - Refuse every one of these writes in read-only mode
+  - Add `R` on the list of pull requests, and in the view of an open pull request that is not `clean`, to merge its base here: reslop fetches the head and the base, makes the worktree, and shows the conflicted files with how many blocks are left in each
+  - `Enter` opens a file with the markers; `1` takes the PR side of the block, `2` the base side, `3` both with the PR first, `4` both with the base first, `e` opens nvim or vim at the marker line, `n` and `p` move between blocks, `Esc` goes back
+  - In the list of files `1` and `2` take a side of the whole file, which is the way for a binary file and for a file that one side deleted; `3` and `4` need a text file
+  - After the last conflict `Enter` asks `commit the merge?`, then `push to <remote>/<branch>?`; both need `y`. The merge stays on `reslop/pr-N` when it is not pushed, and a pull request from a fork is never pushed to
+  - `Esc` on the list of files drops the merge, after asking when a file is already resolved; work that was left by an earlier run is offered to continue or discard
+  - Show `files (conflicts)`, `files (clean)` or `files (unknown)` in the header of an open pull request, and dim `R` in `-r` and for a pull request that is not open
 
 ## [0.3.6][] - 2026-11-14
 

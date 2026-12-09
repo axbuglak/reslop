@@ -637,3 +637,44 @@ test('Discard is off for a file without changes and a todo row', () => {
   );
   assert.ok(FILES_GIT_DISABLED.includes('discardFile'));
 });
+
+test('R resolves in the list of pull requests and in their view', () => {
+  assert.equal(actionFromKey('R', 'prs'), 'prResolve');
+  assert.equal(actionFromKey('R', 'files'), 'prResolve');
+  assert.equal(actionFromKey('R', 'diff'), 'prResolve');
+  assert.equal(actionFromKey('R', 'branches'), null);
+});
+
+test('the conflicts pane takes 1 to 4, e, n and p', () => {
+  const expected = {
+    1: 'cfPr',
+    2: 'cfBase',
+    3: 'cfBoth',
+    4: 'cfBothBase',
+    e: 'cfEdit',
+    n: 'cfNext',
+    p: 'cfPrev',
+  };
+  for (const [key, action] of Object.entries(expected)) {
+    assert.equal(actionFromKey(key, 'conflicts'), action);
+  }
+});
+
+test('the conflicts pane has no screen keys of the dashboard', () => {
+  for (const key of ['f', 'd', 't', 'b', 'c', 'r', 'o']) {
+    assert.ok(!DASH_IDS.includes(actionFromKey(key, 'conflicts')));
+  }
+  assert.equal(actionFromKey('o', 'files'), 'dashPrs');
+});
+
+test('the confirmations of the merge answer their own keys', () => {
+  const { confirmKey } = actions;
+  assert.equal(confirmKey('confirmPrCommit', 'y'), 'confirm');
+  assert.equal(confirmKey('confirmPrPush', 'n'), 'cancel');
+  assert.equal(confirmKey('confirmPrPush', 'escape'), 'cancel');
+  assert.equal(confirmKey('confirmPrAbort', 'y'), 'confirm');
+  assert.equal(confirmKey('confirmPrResume', 'c'), 'continue');
+  assert.equal(confirmKey('confirmPrResume', 'd'), 'discard');
+  assert.equal(confirmKey('confirmPrResume', 'escape'), 'cancel');
+  assert.equal(confirmKey('confirmPrResume', 'y'), null);
+});
