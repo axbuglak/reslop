@@ -40,6 +40,13 @@
   - Remove the agents tile and screen (`a` on the dashboard), the agent sessions and runs, the login, install and model choice of agents, the ACP code, and running a task or a plan in an agent (`ctrl+s` on the tasks screen)
   - Keep the `.plan` files, the tasks screen, `reslop t` and the Claude Code command; hand the plan file to the agent you use
   - Drop `dashboard.tiles.agents` from the settings; a `.reslop` or `settings.json` that still holds `agents` keys loads and keeps them when saved
+- Pull requests
+  - Add the PRs tile and screen (`o` on the dashboard) for the GitHub and GitLab `origin` of the repository: number, title, author, branches, state, age and conflict state of each pull or merge request
+  - Ask the host only when the screen is opened; the tile makes no request. `tab` goes open, closed and all, `^r` asks again, `Esc` goes back
+  - Open a row with `Enter` in the existing pull request view and come back to the list with `Esc`
+  - Show `conflicts`, `clean` or `unknown` for each open pull request; GitHub gives it only through GraphQL, so without `GITHUB_TOKEN` or `GH_TOKEN` it reads `unknown`
+  - Keep the list in memory and on disk for `pr.ttlMinutes` (5 by default), cut it at `pr.limit` rows and open on `pr.state`; a token is never shown, logged or kept in the cache
+  - Switch the tile off with `dashboard.tiles.prs`
 
 ## [0.3.6][] - 2026-11-14
 

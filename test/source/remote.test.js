@@ -117,6 +117,32 @@ test('parseNextPage prefers Link over x-next-page', () => {
   );
   assert.equal(next, 'https://api.test/items?page=3');
 });
+test('rateLimitReset reads the reset time of each host', () => {
+  const { rateLimitReset } = remote;
+  const github = { 'x-ratelimit-reset': '1700000000' };
+  assert.equal(rateLimitReset(github, 5), 1700000000 * 1000);
+  const gitlab = { 'RateLimit-Reset': '1700000100' };
+  assert.equal(rateLimitReset(gitlab, 5), 1700000100 * 1000);
+  const wait = { 'retry-after': '30' };
+  assert.equal(rateLimitReset(wait, 1000), 31000);
+  assert.equal(rateLimitReset({}, 1000), 0);
+  assert.equal(rateLimitReset(undefined, 1000), 0);
+});
+
+test('a refused request keeps the reset time on its error', async () => {
+  const client = createClient();
+  const fetch = async () => ({
+    ok: false,
+    status: 403,
+    headers: { 'x-ratelimit-reset': '1700000000' },
+    text: async () => '{"message":"API rate limit exceeded"}',
+  });
+  const request = { fetch, retry: { attempts: 1 } };
+  await assert.rejects(client.request('https://api.test/x', request), {
+    code: 'TEST_RATE_LIMIT',
+    reset: 1700000000 * 1000,
+  });
+});
 
 test('noteFromLocation maps RIGHT and LEFT lines onto feedback', () => {
   const items = itemsFromFiles(parseDiff(DIFF), 'pr');
