@@ -81,7 +81,6 @@ const tileOf = (name, extra = {}) => ({
   runsReady: true,
   npmReady: true,
   npm: null,
-  agents: 0,
   branch: 'main',
   ...extra,
 });
@@ -503,25 +502,21 @@ test('a linked worktree opens like a repository of its own', async () => {
   }
 });
 
-test('both panels of worktrees count the active agents on the run line', () => {
-  const tiles = [
-    tileOf('app', { agents: 2 }),
-    tileOf('app-one', { linked: true }),
-  ];
+test('both panels of worktrees show the run state on the run line', () => {
+  const tiles = [tileOf('app'), tileOf('app-one', { linked: true })];
   const model = { now: 0, frame: 0, cursor: 0, tiles };
   const repos = shownWith({ pane: 'repos', repos: model });
-  assert.match(repos, /run: idle {2}agents active: 2/);
-  assert.match(repos, /run: idle {2}agents active: 0/);
+  assert.equal(repos.match(/run: idle/g).length, 2);
   const trees = shownWith({ pane: 'branches', branches: [], trees: model });
-  assert.match(trees, /run: idle {2}agents active: 2/);
-  assert.match(trees, /run: idle {2}agents active: 0/);
+  assert.equal(trees.match(/run: idle/g).length, 2);
   const run = { name: 'test', status: 'passed', done: 1, failed: 0 };
-  const busy = tileOf('app', { agents: 1, run });
+  const done = tileOf('app', { run });
   const passed = shownWith({
     pane: 'repos',
-    repos: { ...model, tiles: [busy] },
+    repos: { ...model, tiles: [done] },
   });
-  assert.match(passed, /test passed.*agents active: 1/);
+  assert.match(passed, /✔ test passed/);
+  assert.equal(passed.includes('run: idle'), false);
 });
 
 test('w confirms a sibling worktree for the selected branch', async () => {
@@ -690,7 +685,7 @@ test('tiles show with more than one worktree and make more', async () => {
     assert.equal(await waitUntil(() => session.trees.rows.length === 1), true);
     assert.equal(session.worktrees.hasPanels(), false);
     assert.equal(session.view().trees, null);
-    assert.equal(framed(session).includes('agents active'), false);
+    assert.equal(framed(session).includes('run: idle'), false);
     press(session, 'w');
     assert.equal(session.mode, 'confirmCreateWorktree');
     press(session, 'n');
@@ -701,7 +696,7 @@ test('tiles show with more than one worktree and make more', async () => {
     await addWorktree(app, path.join(root, 'app-one'), 'one');
     await session.worktrees.refreshTrees();
     assert.equal(session.worktrees.hasPanels(), true);
-    assert.match(framed(session), /agents active: 0/);
+    assert.match(framed(session), /run: idle/);
     session.nav.branchCursor = 0;
     press(session, 'up');
     assert.equal(session.nav.treeFocus, true);

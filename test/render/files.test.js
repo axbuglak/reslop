@@ -11,7 +11,8 @@ const ansi = require('../../lib/term/ansi.js');
 const { THEME, fg, bg, stripAnsi, BOLD, seq } = ansi;
 const { ESC, RESET, EL, visibleWidth } = ansi;
 
-const GIT_BUTTONS = 'add {2}unstage {2}delete {2}ignore {2}resolve {2}edit';
+const GIT_BUTTONS =
+  'add {2}unstage {2}delete {2}Discard {2}ignore {2}resolve {2}edit';
 const FILES_FOOTER = new RegExp(`^ 🢐esc {2}${GIT_BUTTONS}.*files {2}diffs`);
 
 test('header and file list keep a right-side gap', () => {
@@ -221,7 +222,7 @@ test('AC10 footer words highlight the bound letter', () => {
   });
   const dimRow = dim.rows[dim.rows.length - 1];
   assert.match(dimRow, FILES_FOOTER);
-  assert.match(dimRow, /delete {2}ignore/);
+  assert.match(dimRow, /delete {2}Discard {2}ignore/);
   assert.ok(!dimRow.includes('q'));
   assert.ok(!dimRow.includes('['));
   const mode = frame.buttons.find((hit) => hit.id === 'layout');
@@ -355,7 +356,7 @@ test('diff pane dims add on staged and unstage on unstaged', () => {
   const stagedRow = staged.rows[staged.rows.length - 1];
   const rest = seq(THEME.buttonFg, THEME.buttonBg);
   const hot = seq(THEME.buttonHotFg, THEME.buttonBg);
-  assert.match(stripAnsi(stagedRow), /add {2}unstage {2}delete {2}ignore/);
+  assert.match(stripAnsi(stagedRow), /add {2}unstage {2}delete {2}Discard/);
   assert.equal(
     staged.buttons.find((hit) => hit.id === 'add'),
     undefined,

@@ -184,9 +184,46 @@ test('hidden tiles come from the tile switches', (t) => {
   const hidden = () => settings.hiddenTiles(settings.settingValues(root, env));
   assert.deepEqual(hidden(), []);
   writeAt(path.join(root, '.reslop'), {
-    dashboard: { tiles: { agents: false, npm: false } },
+    dashboard: { tiles: { tasks: false, npm: false } },
   });
-  assert.deepEqual(hidden(), ['npm', 'agents']);
+  assert.deepEqual(hidden(), ['tasks', 'npm']);
+});
+
+test('the agents tile switch is gone and an old one is ignored', (t) => {
+  const { root, env } = setup(t);
+  const keys = settings.SCHEMA.map((entry) => entry.key);
+  assert.equal(keys.includes('dashboard.tiles.agents'), false);
+  writeAt(path.join(root, '.reslop'), {
+    dashboard: { tiles: { agents: false } },
+  });
+  const values = settings.settingValues(root, env);
+  assert.equal('dashboard.tiles.agents' in values, false);
+  assert.deepEqual(settings.hiddenTiles(values), []);
+});
+
+test('old agents keys load and stay in the files that are saved', (t) => {
+  const { root, home, env } = setup(t);
+  const old = {
+    agents: { claude: { model: 'sonnet' } },
+    lastAgent: 'claude',
+    dashboard: { tiles: { agents: false, npm: false } },
+  };
+  writeAt(path.join(root, '.reslop'), old);
+  const stored = { codex: { model: 'gpt' } };
+  writeAt(path.join(home, 'settings.json'), { agents: stored });
+  assert.equal(settings.settingValues(root, env)['dashboard.tiles.npm'], false);
+  assert.deepEqual(readUiPrefs(root, env).hiddenTiles, ['npm']);
+  saveUiPrefs(root, { layout: 'side' });
+  settings.saveSetting('global', root, 'keys.map', 'vim', env);
+  const repo = JSON.parse(fs.readFileSync(path.join(root, '.reslop'), 'utf8'));
+  assert.deepEqual(repo.agents, old.agents);
+  assert.equal(repo.lastAgent, 'claude');
+  assert.equal(repo.dashboard.tiles.agents, false);
+  assert.equal(repo.editor.mode, 'side-by-side');
+  const file = path.join(home, 'settings.json');
+  const global = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(global.agents, stored);
+  assert.equal(global.keys.map, 'vim');
 });
 
 test('the global folder follows the platform', () => {
@@ -210,10 +247,32 @@ test('quick toggles still write the repo file', (t) => {
   assert.equal(readUiPrefs(root, env).theme, 'light');
 });
 
+test('the black theme is accepted and an unknown one is not', (t) => {
+  const { root, env } = setup(t);
+  const file = path.join(root, '.reslop');
+  const theme = () => settings.settingValues(root, env)['general.theme'];
+  writeAt(file, { general: { theme: 'black' } });
+  assert.equal(theme(), 'black');
+  assert.equal(readUiPrefs(root, env).theme, 'black');
+  writeAt(file, { general: { theme: 'blue' } });
+  assert.equal(theme(), 'dark');
+  assert.equal(
+    settings.saveSetting('repo', root, 'general.theme', 'black', env),
+    true,
+  );
+  assert.equal(theme(), 'black');
+  assert.equal(
+    settings.saveSetting('repo', root, 'general.theme', 'blue', env),
+    false,
+  );
+  assert.equal(theme(), 'black');
+});
+
 test('next choice cycles enums and flips booleans', () => {
   const theme = settings.entryOf('general.theme');
   assert.equal(settings.nextChoice(theme, 'dark'), 'light');
-  assert.equal(settings.nextChoice(theme, 'light'), 'dark');
+  assert.equal(settings.nextChoice(theme, 'light'), 'black');
+  assert.equal(settings.nextChoice(theme, 'black'), 'dark');
   const audit = settings.entryOf('npm.audit');
   assert.equal(settings.nextChoice(audit, false), true);
   const ttl = settings.entryOf('npm.ttlMinutes');

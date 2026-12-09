@@ -9,7 +9,7 @@ const actions = require('../../lib/input/actions.js');
 const { actionLetter, buttonWord, actionFromKey } = actions;
 const { layoutButtons } = require('../../lib/render/render.js');
 
-const MOVED = ['npmLogs', 'packageLatest', 'agentAuth'];
+const MOVED = ['npmLogs', 'packageLatest'];
 
 test('the vim keymap moves the keys that l had to L', () => {
   for (const id of MOVED) {
@@ -48,7 +48,6 @@ test('actionLetter and buttonWord follow the keymap', () => {
   assert.equal(buttonWord('npmLogs'), 'cleanup');
   assert.equal(buttonWord('npmLogs', 'vim'), 'cLeanup');
   assert.equal(buttonWord('packageLatest', 'vim'), 'Latest');
-  assert.equal(buttonWord('agentAuth', 'vim'), 'Login');
   assert.equal(actionLetter('commit', 'vim'), 'c');
 });
 
@@ -74,5 +73,4 @@ test('l is not bound to the theme in the default keymap', () => {
   assert.equal(actionFromKey('l', 'repos'), null);
   assert.equal(actionFromKey('l', 'npm'), 'npmLogs');
   assert.equal(actionFromKey('l', 'packages'), 'packageLatest');
-  assert.equal(actionFromKey('l', 'agents'), 'agentAuth');
 });

@@ -220,21 +220,8 @@ const KEY_ACTIONS = [
   ['a', 'files', 'add'],
   ['a', 'diff', 'add'],
   ['a', 'unit', 'add'],
-  ['a', 'dashboard', 'dashAgents'],
+  ['a', 'dashboard', 'add'],
   ['a', 'npm', 'add'],
-  ['m', 'agents', 'agentModel'],
-  ['e', 'agents', 'agentEffort'],
-  ['a', 'agents', 'agentSelect'],
-  ['o', 'agents', 'agentFast'],
-  ['x', 'agents', 'agentContext'],
-  ['p', 'agents', 'agentReview'],
-  ['c', 'agents', 'dashCommits'],
-  ['r', 'agents', 'dashRun'],
-  ['l', 'agents', 'agentAuth'],
-  ['g', 'agents', null],
-  ['s', 'agents', 'agentStart'],
-  ['enter', 'agents', 'open'],
-  ['i', 'agents', 'agentInstall'],
   ['i', 'files', 'ignore'],
   ['r', 'files', 'dashRun'],
   ['escape', undefined, null],
@@ -618,4 +605,35 @@ test('footer pins screen keys right and shrinks them first', () => {
   const filesHit = narrow.hits.find((hit) => hit.id === 'dashFiles');
   const addHit = narrow.hits.find((hit) => hit.id === 'add');
   assert.ok(filesHit.x0 > addHit.x1);
+});
+
+test('D discards the file in the panes that show one, nowhere else', () => {
+  for (const pane of ['files', 'diff', 'unit']) {
+    assert.equal(actionFromKey('D', pane), 'discardFile', pane);
+  }
+  for (const pane of ['branches', 'commits', 'npm', 'dashboard', 'tasks']) {
+    assert.notEqual(actionFromKey('D', pane), 'discardFile', pane);
+  }
+  assert.equal(actionFromKey('d', 'files'), 'dashDiffs');
+});
+
+test('Discard is off for a file without changes and a todo row', () => {
+  const changed = { path: 'a.js', added: 2, removed: 0 };
+  const same = { path: 'b.js', added: 0, removed: 0 };
+  const block = { origin: 'unstaged', file: { newPath: 'a.js' } };
+  assert.ok(!disabledActions('files', changed).includes('discardFile'));
+  assert.ok(disabledActions('files', same).includes('discardFile'));
+  assert.ok(
+    disabledActions('files', { kind: 'tasks' }).includes('discardFile'),
+  );
+  assert.ok(
+    disabledActions('files', { kind: 'folder' }).includes('discardFile'),
+  );
+  assert.ok(!disabledActions('diff', block).includes('discardFile'));
+  assert.ok(disabledActions('diff', null).includes('discardFile'));
+  assert.ok(!disabledActions('unit', block).includes('discardFile'));
+  assert.ok(
+    disabledActions('unit', { lineDiff: false }).includes('discardFile'),
+  );
+  assert.ok(FILES_GIT_DISABLED.includes('discardFile'));
 });

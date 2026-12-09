@@ -380,7 +380,6 @@ test('ctrl-c stays in every screen when no text is selected', async () => {
     'tasks',
     'npm',
     'packages',
-    'agents',
   ]) {
     session.pane = pane;
     session.pushInput('\x03');

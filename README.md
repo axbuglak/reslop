@@ -16,11 +16,11 @@ Open a change, leave findings and a backlog, and prepare a repair plan for the a
 Review → Plan → Repair → Verify
 ```
 
-- Live dashboard: files and folders, diffs, tasks, branches, commits, run, agents, and npm, updated in real time
+- Live dashboard: files and folders, diffs, tasks, branches, commits, run, and npm, updated in real time
 - Leave feedback, a project backlog, and in-place code proposals as a repair plan
 - Review uncommitted git diffs, a given commit, a GitHub PR, or a GitLab MR
 - File-scope review mode: not just diffs, with an editor mode
-- Stage, unstage, or revert each contiguous block of diff lines
+- Stage, unstage, or revert each contiguous block of diff lines, and discard all uncommitted changes of a file with `D`
 - Resolve text conflicts with `s`, then choose `o` (ours), `t` (theirs), or `b` (both); the resolved file is staged
 - Auto-reload local diffs when files change, keeping the current screen
 - Import GitHub PR and GitLab MR review comments, and GitHub/GitLab issues, into tasks and the local plan
@@ -31,7 +31,6 @@ Review → Plan → Repair → Verify
 - Review, renew, audit and update npm dependencies in `package.json` and the lockfile
 - Auto-update reslop patch and minor releases; confirm a new major
 - Work with git, npm, and fetch in the background; run tests in the background while you review
-- Execute the plan in local agents over ACP; continue a session or start a new one
 
 ## Install
 
@@ -99,6 +98,14 @@ Any Markdown file in `.plan/` or `specs/` opens as a plan, and reslop changes on
 
 The title line takes an optional ID (one letter and a number, one commit per ID) and priority (`high`, `low`). The fields are `where`, `problem`, `evidence`, `expected`, `do`, `constraints`, `check`, `related`, and `result`, which the agent writes. On the tasks screen, `Insert` adds a task below, `Tab` and `Shift+Tab` open the fields of one task or all of them, `Tab` while editing completes a field name, `Space` ticks a task or a check, `Enter` on `where` opens the file, `s` adds or jumps to a section, `#` numbers open tasks, and `e` edits the file as Markdown.
 
+## Changes in a diff
+
+In a diff, `←` and `→` (`h` and `l` in the vim keymap) step through the changes one by one. For the change you are on, `a` stages it, `u` unstages it and `delete` discards it (the block goes back to the index, or the file is removed if it was new). After each of them the cursor moves on to the next change instead of staying behind. A change that is already staged cannot be staged again, and one that is not staged cannot be unstaged; those buttons are dimmed in the footer and in the right-click menu.
+
+`D` discards all uncommitted changes of the file, staged and not staged: a tracked file goes back to `HEAD`, an untracked file is deleted, and a deleted file is restored. reslop first asks `discard all changes in <file>?` and does nothing until you answer `y`. `D` works on the files screen, in a diff and in the file view, and the next file is selected afterwards.
+
+None of these write in `-r`, in a commit view or in a pull request or merge request view: the buttons are dimmed and the keys do nothing. `e` opens the change in nvim or vim at its line, see below.
+
 ## Settings
 
 Press `,` to open the settings page. `Enter` or `Space` changes a value, `Tab` switches where it is written (global or this repo), and `Delete` removes the value at that level so the one below shows through.
@@ -112,31 +119,34 @@ Settings live in two files. A value in `.reslop` of the repo wins over the same 
 {
   "general": { "theme": "light" },
   "editor": { "mode": "side-by-side", "lineNumbers": true },
-  "dashboard": { "tiles": { "agents": false } }
+  "dashboard": { "tiles": { "npm": false } }
 }
 ```
+
+`general.theme` is `dark` (the default), `light` or `black`. `black` is dark with a pure black background: the file header, the side panels and the dashboard tiles are black too, and selected rows and popups are only a shade lighter.
 
 ### Editing in nvim or vim
 
 Set `editor` to `nvim`, `vim` or `custom` (with `custom editor command`, for example `code -w`) and `e` opens that program in the same terminal instead of the built-in editor. reslop leaves the screen while the program runs and comes back, with the files and diffs read again, when it exits. The page offers `nvim` and `vim` only when they are on `PATH`. With `built-in`, the default, nothing changes.
 
-- `e` on the files screen, in the file view and in a diff, and `Ctrl+W` on a task's `where`, open the file at `+line`: the cursor row in the file view, the first changed line of the block in a diff.
+- `e` on the files screen, in the file view and in a diff, and `Ctrl+W` on a task's `where`, open the file at `+line`: the cursor row in the file view, the first changed line of the block in a diff. A block that only deletes lines opens at the line where they were, a new file at line 1.
+- A change that is staged, a deleted file, and every change when reslop may not write, open the two sides of the hunk in `-d` (read-only), with the cursor on the same line inside that copy, in the new side. A deleted file shows the removed lines at line 1.
 - A command is split on spaces, with `'` and `"` for words that hold spaces, and started without a shell. The file and `+line` are appended.
 - A program that is not found shows `nvim not found` and the built-in editor opens. A program that exits with an error shows its code.
-- When reslop may not write (`-r`, or a commit, pull request or merge request view), the program gets a copy of the file in a temporary folder, with `-R` for nvim and vim, so nothing can reach the real file. On a diff there it opens the two sides of the hunk with `-d`. The folder is removed when the program exits.
+- When reslop may not write (`-r`, or a commit, pull request or merge request view), the program gets a copy of the file in a temporary folder, with `-R` for nvim and vim, so nothing can reach the real file. On a diff there it opens the two sides of the hunk with `-d`, and the cursor is in the new side. The folder is removed when the program exits.
 
 ### Keymaps
 
 `keys.map` is `default` or `vim`. The `vim` keymap adds keys and removes none: the arrows, `p`, `n` and the other keys keep working.
 
-| Key       | Does                                                                                                                        |
-| --------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `j` `k`   | next and previous row of a list; scroll a diff, a file and a log                                                            |
-| `h` `l`   | left and right: folders and files, commands and runs, the CLI and the runs of an agent, previous and next block, repo tiles |
-| `g g` `G` | top and bottom (`g` waits 0.4 s for the second `g`)                                                                         |
-| `L`       | what `l` does in the default keymap on the npm, package and agents screens: clean up logs, update to latest, log in         |
+| Key       | Does                                                                                                |
+| --------- | --------------------------------------------------------------------------------------------------- |
+| `j` `k`   | next and previous row of a list; scroll a diff, a file and a log                                    |
+| `h` `l`   | left and right: folders and files, commands and runs, previous and next block, repo tiles           |
+| `g g` `G` | top and bottom (`g` waits 0.4 s for the second `g`)                                                 |
+| `L`       | what `l` does in the default keymap on the npm and package screens: clean up logs, update to latest |
 
-Text boxes always type letters: the editors, the find and import boxes, the tasks screen, the task box of the agents screen and the text rows of the settings page. The footer shows the keys of the active keymap.
+Text boxes always type letters: the editors, the find and import boxes, the tasks screen and the text rows of the settings page. The footer shows the keys of the active keymap.
 
 In both keymaps `l` no longer changes the theme, and the theme button is gone from the dashboard and the repos screen. Change the theme on the settings page.
 
@@ -169,25 +179,6 @@ claude --plugin-dir /path/to/reslop/claude-plugin
 Run `/reload-plugins` in a running session to pick up a change. `reslop` itself must be on `PATH`. A marketplace install (`/plugin install reslop@<marketplace>`) is possible if the folder is published as a marketplace, but that is not set up here.
 
 The command is `/reslop:diff`, not `/diff`. The plugin cannot replace the built-in `/diff` of Claude Code. The documentation describes no way for a plugin to take over the name of a built-in command: plugin commands get the plugin name as a prefix, the built-in `/diff` is itself a mod (`cc-plugin-diff`), and a mod that registers a command with a taken name is refused. This is a reading of the documentation; it was not tried in a real Claude Code session. `claude plugin validate ./claude-plugin` passes, and the plugin has not been loaded in a session.
-
-## Agents
-
-reslop runs a plan in an agent over the [Agent Client Protocol](https://agentclientprotocol.com). An agent is listed as available when the command that serves ACP is on `PATH`:
-
-| Agent       | Command              | Install                                           |
-| ----------- | -------------------- | ------------------------------------------------- |
-| Claude Code | `claude-agent-acp`   | `npm i -g @agentclientprotocol/claude-agent-acp`  |
-| Codex       | `codex-acp`          | `npm i -g @agentclientprotocol/codex-acp`         |
-| Cursor      | `cursor-agent acp`   | comes with the Cursor CLI                         |
-| OpenCode    | `opencode acp`       | `npm i -g opencode-ai`                            |
-| Antigravity | `agy_acp_server.par` | downloaded from the official ACP registry         |
-| Junie       | `junie --acp=true`   | `npm i -g @jetbrains/junie`                       |
-| Copilot     | `copilot --acp`      | `npm i -g @github/copilot`                        |
-| Pi          | `pi-acp` and `pi`    | `npm i -g pi-acp @earendil-works/pi-coding-agent` |
-| Kiro        | `kiro-cli acp`       | install script from cli.kiro.dev                  |
-| Cline       | `cline --acp`        | `npm i -g cline`                                  |
-| Windsurf    | `devin acp`          | install script from cli.devin.ai                  |
-| Kilo Code   | `kilo acp`           | `npm i -g @kilocode/cli`                          |
 
 ## Future
 

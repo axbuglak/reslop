@@ -97,7 +97,8 @@ test('add and unstage keep block order', async () => {
     ['a.js', 'b.js', 'c.js'],
   );
   assert.equal(session.items[1].origin, 'staged');
-  assert.equal(session.current().file.newPath, 'b.js');
+  assert.equal(session.current().file.newPath, 'c.js');
+  session.index = 1;
   const items = [session.items[1], session.items[0], session.items[2]];
   repo.load = () => ({ top: '/tmp', items, branch: 'main' });
   session.refreshFromRepo({ keepView: true });

@@ -193,16 +193,6 @@ test('the settings text row types letters', async (t) => {
   assert.ok(ui.editor.text.endsWith('hjklgG'));
 });
 
-test('the agents task box types letters', async (t) => {
-  const { ui } = await openVim(t);
-  press(ui, 'a');
-  assert.equal(ui.pane, 'agents');
-  ui.agents.focusTask();
-  press(ui, 'h', 'j', 'k', 'l', 'g', 'G', 'L');
-  assert.equal(ui.agents.task.text, 'hjklgGL');
-  assert.equal(ui.pane, 'agents');
-});
-
 test('the footer of the npm screen shows L for the cleanup', async (t) => {
   const { ui } = await openVim(t);
   press(ui, 'r');
@@ -261,9 +251,14 @@ test('j and k step the rows of a list', () => {
   assert.equal(actionOf('l', 'repos'), 'repoRight');
 });
 
-test('L gives the cleanup, the latest version and the login', () => {
+test('L gives the cleanup and the latest version', () => {
   assert.equal(actionOf('L', 'npm'), 'npmLogs');
   assert.equal(actionOf('L', 'packages'), 'packageLatest');
-  assert.equal(actionOf('L', 'agents'), 'agentAuth');
   assert.equal(actionOf('l', 'npm'), null);
+});
+
+test('D discards the file in the vim keymap too', () => {
+  for (const pane of ['files', 'diff', 'unit']) {
+    assert.equal(actionOf('D', pane), 'discardFile', pane);
+  }
 });

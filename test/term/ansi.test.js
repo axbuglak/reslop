@@ -33,12 +33,36 @@ test('codeFg ignores non-string and prototype names', () => {
   assert.deepEqual(codeFg('storage'), CODE_FG.storage);
 });
 
-test('light and dark palettes define the same colors', () => {
-  const { dark, light } = PALETTES;
-  assert.deepEqual(Object.keys(light.ui).sort(), Object.keys(dark.ui).sort());
+test('every palette defines the same colors', () => {
+  const { dark, light, black } = PALETTES;
+  const uiKeys = Object.keys(dark.ui).sort();
   const codeKeys = Object.keys(dark.code).sort();
-  assert.deepEqual(Object.keys(light.code).sort(), codeKeys);
-  assert.equal(light.logCols.length, dark.logCols.length);
+  for (const other of [light, black]) {
+    assert.deepEqual(Object.keys(other.ui).sort(), uiKeys);
+    assert.deepEqual(Object.keys(other.code).sort(), codeKeys);
+    assert.equal(other.logCols.length, dark.logCols.length);
+  }
+});
+
+test('the themes are dark, light and black, in that order', () => {
+  assert.deepEqual(ansi.THEME_NAMES, ['dark', 'light', 'black']);
+});
+
+test('setTheme applies the black palette', () => {
+  try {
+    setTheme('black');
+    assert.equal(themeName(), 'black');
+    for (const key of Object.keys(PALETTES.black.ui)) {
+      assert.deepEqual(THEME[key], PALETTES.black.ui[key], key);
+    }
+    assert.deepEqual(CODE_FG.plain, PALETTES.black.code.plain);
+    assert.deepEqual(codeFg('logCol1'), PALETTES.black.logCols[1]);
+    assert.throws(() => setTheme('blue'), /unknown theme blue/);
+    assert.equal(themeName(), 'black');
+  } finally {
+    setTheme('dark');
+  }
+  assert.deepEqual(THEME.headerBg, PALETTES.dark.ui.headerBg);
 });
 
 test('setTheme swaps colors in place and rejects unknown names', () => {

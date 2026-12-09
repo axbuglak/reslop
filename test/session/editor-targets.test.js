@@ -5,8 +5,11 @@ const path = require('node:path');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
+const { parseDiff, itemsFromFiles } = require('../../lib/diff/diff.js');
 const targets = require('../../lib/session/editor-targets.js');
-const { blockStart, hunkSides, makeTemp, blockSides } = targets;
+const { makeRepo } = require('../helpers.js');
+const { blockStart, blockStartIn, inWorktree } = targets;
+const { hunkSides, makeTemp, blockSides } = targets;
 
 const line = (type, text, blockId = 0) => ({ type, text, blockId });
 
@@ -90,4 +93,138 @@ test('the sides of a block sit in two folders under the real name', () => {
     sides.remove();
   }
   assert.equal(fs.existsSync(sides.oldFile), false);
+});
+
+// The items of a real `git diff`: `before` is committed, `after` is on disk;
+// no `before` is a new file, no `after` a file that is deleted
+const numbered = (count) =>
+  Array.from({ length: count }, (_, index) => `L${index + 1}`);
+
+const textOf = (lines) => `${lines.join('\n')}\n`;
+
+const edited = (edit, count = 20) => {
+  const lines = numbered(count);
+  edit(lines);
+  return lines;
+};
+
+const diffItems = (before, after) => {
+  const repo = makeRepo();
+  try {
+    repo.write('base.txt', 'base\n');
+    if (before) repo.write('f.txt', textOf(before));
+    repo.git(['add', '.']);
+    repo.git(['commit', '-m', 'base']);
+    if (after) repo.write('f.txt', textOf(after));
+    else fs.rmSync(path.join(repo.dir, 'f.txt'));
+    if (!before) repo.git(['add', '-N', 'f.txt']);
+    return itemsFromFiles(parseDiff(repo.git(['diff', '-U3'])), 'unstaged');
+  } finally {
+    repo.cleanup();
+  }
+};
+
+// The line of the block in the file, and in the hunk that is opened alone:
+// both must name the same text
+const linesOf = (item) => ({
+  inFile: blockStart(item),
+  inHunk: blockStartIn(item),
+  hunkText: hunkSides(item).newText.split('\n'),
+});
+
+test('a block with leading and trailing context starts at its line', () => {
+  const after = edited((lines) => lines.splice(9, 1, 'X10'));
+  const [one] = diffItems(numbered(20), after);
+  const got = linesOf(one);
+  assert.equal(got.inFile, 10);
+  assert.equal(after[got.inFile - 1], 'X10');
+  assert.equal(got.inHunk, 4);
+  assert.equal(got.hunkText[got.inHunk - 1], 'X10');
+});
+
+test('a block at the top of a file has less context before it', () => {
+  const after = edited((lines) => lines.splice(1, 1, 'X2'));
+  const [one] = diffItems(numbered(20), after);
+  const got = linesOf(one);
+  assert.equal(got.inFile, 2);
+  assert.equal(got.inHunk, 2);
+  assert.equal(got.hunkText[1], 'X2');
+});
+
+test('an added block starts at its first added line', () => {
+  const after = edited((lines) => lines.splice(10, 0, 'N1', 'N2'));
+  const [one] = diffItems(numbered(20), after);
+  const got = linesOf(one);
+  assert.equal(after[got.inFile - 1], 'N1');
+  assert.equal(got.hunkText[got.inHunk - 1], 'N1');
+});
+
+test('a deletion in the middle of a hunk starts at the next line', () => {
+  const after = edited((lines) => {
+    lines.splice(12, 1);
+    lines.splice(9, 1, 'X10');
+  });
+  const items = diffItems(numbered(20), after);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].hunk, items[1].hunk);
+  const [replaced, deleted] = items.map(linesOf);
+  assert.equal(replaced.inFile, 10);
+  assert.equal(deleted.inFile, 13);
+  assert.equal(after[deleted.inFile - 1], 'L14');
+  assert.equal(deleted.hunkText[deleted.inHunk - 1], 'L14');
+});
+
+test('a deletion that is the first line starts at line 1', () => {
+  const after = edited((lines) => lines.shift());
+  const [one] = diffItems(numbered(20), after);
+  const got = linesOf(one);
+  assert.equal(got.inFile, 1);
+  assert.equal(got.inHunk, 1);
+  assert.equal(got.hunkText[0], 'L2');
+});
+
+test('a deletion at the end of the file stays on the last line', () => {
+  const after = edited((lines) => lines.pop());
+  const [one] = diffItems(numbered(20), after);
+  const got = linesOf(one);
+  assert.equal(got.inFile, 20);
+  assert.equal(got.inHunk, 3);
+  assert.equal(got.hunkText[got.inHunk - 1], 'L19');
+});
+
+test('a block of a second hunk counts from that hunk', () => {
+  const after = edited((lines) => {
+    lines.splice(24, 1, 'Y25');
+    lines.splice(1, 1, 'X2');
+  }, 30);
+  const items = diffItems(numbered(30), after);
+  assert.equal(items.length, 2);
+  const got = linesOf(items[1]);
+  assert.equal(got.inFile, 25);
+  assert.equal(after[got.inFile - 1], 'Y25');
+  assert.equal(got.inHunk, 4);
+  assert.equal(got.hunkText[got.inHunk - 1], 'Y25');
+});
+
+test('a new file and a deleted file both start at line 1', () => {
+  const [added] = diffItems(null, numbered(5));
+  assert.equal(added.file.isNew, true);
+  assert.equal(blockStart(added), 1);
+  assert.equal(blockStartIn(added), 1);
+  const [gone] = diffItems(numbered(5), null);
+  assert.equal(gone.file.isDeleted, true);
+  assert.equal(gone.hunk.newStart, 0);
+  assert.equal(blockStart(gone), 1);
+  assert.equal(blockStartIn(gone), 1);
+});
+
+test('only an unstaged change of a file that exists is in the worktree', () => {
+  const [one] = diffItems(
+    numbered(5),
+    edited((l) => l.pop(), 5),
+  );
+  assert.equal(inWorktree(one), true);
+  assert.equal(inWorktree({ ...one, origin: 'staged' }), false);
+  const [gone] = diffItems(numbered(5), null);
+  assert.equal(inWorktree(gone), false);
 });

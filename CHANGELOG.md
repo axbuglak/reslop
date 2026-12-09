@@ -6,6 +6,7 @@
   - Add a settings page, opened with `,`
   - Keep settings in a global file and in `.reslop` per repo; the repo wins
   - Switch dashboard tiles off in the settings
+  - Add the black theme: `general.theme` is `dark`, `light` or `black`, with a pure black background and no light blocks
 - Editing in nvim or vim
   - Open nvim, vim or a custom command in the same terminal for `e` and for the `where` of a task, when `editor.program` says so
   - Read a change in `nvim -d` with both sides of the hunk
@@ -14,9 +15,16 @@
   - Keep the terminal in a good state when the program fails: pause and resume leave and enter the screen, stop painting, and drop a half-read key
 - Vim keymap
   - Add `keys.map = vim`: `h j k l` move like the arrows, `g g` goes to the top and `G` to the bottom; the arrows, `p` and `n` keep working
-  - Move `l` to `L` in the vim keymap on the npm, package and agents screens (cleanup, latest, login), and show the key of the active keymap in the footer
+  - Move `l` to `L` in the vim keymap on the npm and package screens (cleanup, latest), and show the key of the active keymap in the footer
   - Breaking: `l` no longer changes the theme in either keymap, and the `light` button is gone from the dashboard and repos footers; change the theme on the settings page
   - In the vim keymap `j` and `k` scroll a diff instead of jumping to the next block; `h` and `l` pick the previous and next block
+- Changes in a diff
+  - Add `D` (shift-d) to discard all uncommitted changes of a file on the files screen, in a diff and in the file view: a tracked file goes back to `HEAD` (staged changes too), an untracked file is deleted, a deleted file is restored; reslop asks first and names the file
+  - Move the cursor on to the next change after `a`, `u` and `delete`, and after a discard, instead of leaving it behind
+  - Dim every write button and context menu entry in `-r`, in a commit view and in a pull request or merge request view
+  - Show the `Discard` button in the footer of the files screen, the diff and the file view
+  - Open `e` on the exact line: a block that only deletes lines opens where the lines were, and a staged change, a deleted file and a read-only view open the two sides of the hunk at the line of that copy, not of the file
+  - Put the cursor in the new side of `nvim -d`, where `+line` is meant, not in the old side
 - Faster start
   - Do not run `npm audit` and `npm outdated` unless `npm.audit` or `npm.outdated` is on; the two are separate
   - Keep their reports on disk for `npm.ttlMinutes` (720 by default), until `package.json` or `package-lock.json` changes
@@ -28,6 +36,10 @@
   - Add `reslop open [-r] [path-or-commit]`: open reslop in a tmux pane, else in a new Terminal window on macOS, else print `! reslop` to type in Claude Code; print that line too when the pane or window cannot be opened
   - Add the plugin `claude-plugin/` with the command `/reslop:diff`, for `claude --plugin-dir`; it is not in the npm package
   - It cannot replace the built-in `/diff`: Claude Code documents no way for a plugin to take over a built-in command name
+- Remove the Agents feature
+  - Remove the agents tile and screen (`a` on the dashboard), the agent sessions and runs, the login, install and model choice of agents, the ACP code, and running a task or a plan in an agent (`ctrl+s` on the tasks screen)
+  - Keep the `.plan` files, the tasks screen, `reslop t` and the Claude Code command; hand the plan file to the agent you use
+  - Drop `dashboard.tiles.agents` from the settings; a `.reslop` or `settings.json` that still holds `agents` keys loads and keeps them when saved
 
 ## [0.3.6][] - 2026-11-14
 

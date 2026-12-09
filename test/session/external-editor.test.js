@@ -102,7 +102,15 @@ test('buildCommand puts +line before the file for nvim and vim', () => {
 test('buildCommand adds -R for a read-only view and -d for a change', () => {
   const options = { find: found, readOnly: true, diff: '/t/old/a.js' };
   const got = buildCommand(NVIM, '/t/new/a.js', 3, options);
-  assert.deepEqual(got.args, ['-R', '+3', '-d', '/t/old/a.js', '/t/new/a.js']);
+  assert.deepEqual(got.args, [
+    '-R',
+    '-c',
+    'wincmd l',
+    '+3',
+    '-d',
+    '/t/old/a.js',
+    '/t/new/a.js',
+  ]);
   const plain = buildCommand(NVIM, '/p/a.js', 0, { find: found });
   assert.deepEqual(plain.args, ['/p/a.js']);
 });
