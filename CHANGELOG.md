@@ -47,6 +47,11 @@
   - Show `conflicts`, `clean` or `unknown` for each open pull request; GitHub gives it only through GraphQL, so without `GITHUB_TOKEN` or `GH_TOKEN` it reads `unknown`
   - Keep the list in memory and on disk for `pr.ttlMinutes` (5 by default), cut it at `pr.limit` rows and open on `pr.state`; a token is never shown, logged or kept in the cache
   - Switch the tile off with `dashboard.tiles.prs`
+- Pull request conflicts (no screen yet)
+  - Add the git layer that merges the base branch into a pull request in a worktree of its own, `<git-dir>/reslop/pr-N`, on the branch `reslop/pr-N`; the head and the base are fetched into `refs/reslop/`, and the working tree, the index and the branches of the user are never changed
+  - List the conflicted files with their kind (text, binary, deleted by one side), take the PR side or the base side of a whole file, stage a resolved file, commit the merge with the message git made, and push it without a force and never to the base branch
+  - Add a parser of conflict markers that resolves one block at a time: take the PR side, the base side, or both in either order; it reads the plain and the diff3 form and keeps CRLF, a missing final newline and every line outside the blocks as they were
+  - Refuse every one of these writes in read-only mode
 
 ## [0.3.6][] - 2026-11-14
 
