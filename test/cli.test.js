@@ -4,12 +4,15 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { EventEmitter } = require('node:events');
 
 const { run, parseArgv, resolveScope, loadSession } = require('../lib/cli.js');
 const { version } = require('../package.json');
 const { createGitRepo } = require('../lib/git/git.js');
 const helpers = require('./helpers.js');
 const { makeRepo, sampleHunk, fakeProc, tempDir, removeTree } = helpers;
+const { stopSession } = helpers;
+const { setTheme } = require('../lib/term/ansi.js');
 
 const PR_URL = 'https://github.com/acme/app/pull/123';
 const MR_URL = 'https://gitlab.com/acme/app/-/merge_requests/123';
@@ -230,6 +233,72 @@ test('parseArgv accepts -r and -v and rejects removed switches', () => {
   }
 });
 
+test('parseArgv reads open as the first word only', () => {
+  assert.equal(parseArgv([]).open, false);
+  const opened = parseArgv(['open', '-r', 'HEAD']);
+  assert.equal(opened.open, true);
+  assert.equal(opened.readOnly, true);
+  assert.deepEqual(opened.paths, ['HEAD']);
+  const later = parseArgv(['lib', 'open']);
+  assert.equal(later.open, false);
+  assert.deepEqual(later.paths, ['lib', 'open']);
+  assert.throws(() => parseArgv(['open', '--x']), /unknown option --x/);
+});
+
+test('reslop open prints the line to type outside tmux and macOS', async () => {
+  const dir = tempDir('reslop-open-');
+  try {
+    const argv = ['node', 'reslop', 'open', 'HEAD~1'];
+    const proc = fakeProc(dir, { argv });
+    const spawned = [];
+    const spawn = (...call) => spawned.push(call);
+    const code = await run(proc, { platform: 'linux', spawn });
+    assert.equal(code, 0);
+    assert.equal(proc.stdoutText(), '! reslop HEAD~1\n');
+    assert.equal(spawned.length, 0);
+  } finally {
+    removeTree(dir);
+  }
+});
+
+test('reslop open starts a tmux pane in the folder', async () => {
+  const dir = tempDir('reslop-open-');
+  try {
+    const argv = ['node', 'reslop', 'open', '-r'];
+    const proc = fakeProc(dir, { argv, env: { TMUX: '1' } });
+    const calls = [];
+    const spawn = (cmd, args) => {
+      calls.push({ cmd, args });
+      const child = new EventEmitter();
+      setImmediate(() => child.emit('close', 0));
+      return child;
+    };
+    const code = await run(proc, { platform: 'linux', spawn });
+    assert.equal(code, 0);
+    assert.equal(calls[0].cmd, 'tmux');
+    assert.deepEqual(calls[0].args.slice(0, 4), [
+      'split-window',
+      '-h',
+      '-c',
+      dir,
+    ]);
+    assert.equal(calls[0].args[4], 'reslop -r');
+  } finally {
+    removeTree(dir);
+  }
+});
+
+test('the usage line names reslop open', async () => {
+  const dir = tempDir('reslop-open-');
+  try {
+    const proc = fakeProc(dir, { argv: ['node', 'reslop', 'open', '-x'] });
+    assert.equal(await run(proc, {}), 1);
+    assert.match(proc.stderrText(), /reslop open \[-r\]/);
+  } finally {
+    removeTree(dir);
+  }
+});
+
 test('-v prints the version and exits', async () => {
   const dir = tempDir('reslop-version-');
   try {
@@ -410,6 +479,54 @@ test('a local session without paths opens on the dashboard', async () => {
     const rev = await loadSession(proc, {}, parseArgv(['HEAD']));
     assert.equal(rev.pane, 'files');
   } finally {
+    repo.cleanup();
+  }
+});
+
+test('a session reads the settings and the npm cache at start', async () => {
+  const repo = makeRepo();
+  const home = tempDir('reslop-cli-home-');
+  try {
+    repo.write('a.js', 'one\n');
+    repo.git(['add', '.']);
+    repo.git(['commit', '-m', 'first']);
+    const saved = { keys: { map: 'vim' }, npm: { audit: true } };
+    fs.writeFileSync(path.join(home, 'settings.json'), JSON.stringify(saved));
+    const proc = fakeProc(repo.dir);
+    const deps = {
+      settingsEnv: { RESLOP_CONFIG_DIR: home },
+      npmCache: { env: { XDG_CACHE_HOME: home } },
+    };
+    const session = await loadSession(proc, deps, parseArgv([]));
+    assert.equal(session.keymap, 'vim');
+    assert.equal(session.npmSettings, true);
+    assert.equal(session.audit, true);
+    assert.equal(session.outdated, false);
+    assert.deepEqual(session.npmCache, deps.npmCache);
+    stopSession(session);
+  } finally {
+    setTheme('dark');
+    fs.rmSync(home, { recursive: true, force: true });
+    repo.cleanup();
+  }
+});
+
+test('a session has the npm checks off when nothing is saved', async () => {
+  const repo = makeRepo();
+  const home = tempDir('reslop-cli-home-');
+  try {
+    repo.write('a.js', 'one\n');
+    repo.git(['add', '.']);
+    repo.git(['commit', '-m', 'first']);
+    const proc = fakeProc(repo.dir);
+    const deps = { settingsEnv: { RESLOP_CONFIG_DIR: home } };
+    const session = await loadSession(proc, deps, parseArgv([]));
+    assert.equal(session.audit, false);
+    assert.equal(session.outdated, false);
+    assert.ok(session.npmCache);
+    stopSession(session);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
     repo.cleanup();
   }
 });

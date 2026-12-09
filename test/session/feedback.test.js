@@ -385,29 +385,13 @@ test('dashboard and combo boxes suppress context menus', async () => {
   session.draw();
   rightClick(session, 10, 3);
   assert.equal(session.nav.contextMenu, null);
-  session.pane = 'agents';
+  session.pane = 'files';
+  session.dispatch('tasks');
+  press(session, 'ctrl-p');
+  assert.equal(session.composer.tasks.planOpen, true);
   session.draw();
-  session.lastFrame.fileHits = [];
-  rightClick(session, 10, session.lastFrame.height - 3);
-  assert.equal(session.nav.contextMenu, null);
-  session.lastFrame.fileHits = [
-    { y: 3, x0: 0, x1: 20, cursor: 0, field: 'effort' },
-  ];
   rightClick(session, 10, 3);
   assert.equal(session.nav.contextMenu, null);
-  session.lastFrame.fileHits = [
-    { y: 3, x0: 0, x1: 20, cursor: 0, field: 'name' },
-  ];
-  rightClick(session, 10, 3);
-  const actions = session.nav.contextMenu.actions;
-  for (const id of [
-    'agentEffort',
-    'agentModel',
-    'agentContext',
-    'agentReview',
-  ]) {
-    assert.equal(actions.includes(id), false);
-  }
 });
 
 test('context menus track hover and refuse disabled actions', async () => {

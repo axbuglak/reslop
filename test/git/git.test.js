@@ -136,6 +136,8 @@ test('add then unstage a block in a split hunk', async () => {
     assert.equal(session.items.length, 2);
     session.dispatch('add');
     assert.equal(session.status, 'staged');
+    assert.equal(session.index, 1);
+    session.index = 0;
     session.dispatch('unstage');
     assert.equal(session.status, 'unstaged');
     const cached = repo.git(['diff', '--cached', '--', 'f.txt']);
@@ -309,7 +311,8 @@ test('add and unstage keep file order', async () => {
     await session.ops.idle();
     assert.equal(session.items[1].origin, 'staged');
     assert.deepEqual(paths(), ['a.txt', 'b.txt', 'c.txt']);
-    assert.equal(session.current().file.newPath, 'b.txt');
+    assert.equal(session.current().file.newPath, 'c.txt');
+    session.index = 1;
     session.refreshFromRepo({ keepView: true });
     await session.ops.idle();
     assert.deepEqual(paths(), ['a.txt', 'b.txt', 'c.txt']);
@@ -372,7 +375,9 @@ test('staging the current hunk keeps it on screen after reload', async () => {
     );
     session.dispatch('add');
     await session.ops.idle();
-    assert.equal(session.current().origin, 'staged');
+    assert.equal(session.items[0].origin, 'staged');
+    assert.equal(session.current().origin, 'unstaged');
+    session.index = 0;
     session.refreshFromRepo({ keepView: true });
     await session.ops.idle();
     assert.equal(session.current().origin, 'staged');

@@ -733,10 +733,9 @@ test('quit with notes keeps the review status', async () => {
   assert.match(md, /status: partial/);
 });
 
-test('quit warns before terminating a running test or agent', async () => {
+test('quit warns before terminating a running test', async () => {
   const { session } = await openSession([sampleItem('a.js')]);
   let testsKilled = false;
-  let agentsKilled = false;
   session.npm.runs.push({
     id: 1,
     name: 'test',
@@ -754,21 +753,14 @@ test('quit warns before terminating a running test or agent', async () => {
       },
     },
   });
-  session.agents.jobs.push({
-    status: 'running',
-    child: {
-      kill() {
-        agentsKilled = true;
-      },
-    },
-  });
   session.notes.status = 'editing';
   session.dispatch('quit');
   assert.equal(session.done, false);
   assert.equal(session.mode, 'confirmQuit');
   session.draw();
   const asking = stripAnsi(session.lastFrame.rows.at(-2));
-  assert.match(asking, /exit will terminate tests and agents/);
+  assert.match(asking, /exit will terminate tests/);
+  assert.doesNotMatch(asking, /agents/);
   assert.match(asking, /y\/n/);
   session.pushInput('n');
   assert.equal(session.done, false);
@@ -778,7 +770,6 @@ test('quit warns before terminating a running test or agent', async () => {
   clickStatusChoice(session, 'y');
   assert.equal(session.done, true);
   assert.equal(testsKilled, true);
-  assert.equal(agentsKilled, true);
   assert.equal(session.notes.status, 'editing');
 });
 

@@ -307,7 +307,7 @@ test('line numbers persist in .reslop', async () => {
   }
 });
 
-test('editor general and commits settings persist in .reslop', async () => {
+test('editor and commits settings persist in .reslop', async () => {
   const cwd = tempDir('reslop-ui-');
   const file = path.join(cwd, '.reslop');
   const legacy = { lineNumbers: true, agents: { claude: { model: 'sonnet' } } };
@@ -317,7 +317,7 @@ test('editor general and commits settings persist in .reslop', async () => {
     assert.equal(session.lineNumbers, true);
     assert.equal(session.layout, 'unified');
     assert.equal(themeName(), 'dark');
-    press(session, 'm', 'l');
+    press(session, 'm');
     session.pushInput('c');
     press(session, 'v');
     await session.ops.idle();
@@ -325,15 +325,14 @@ test('editor general and commits settings persist in .reslop', async () => {
     assert.equal(saved.lineNumbers, undefined);
     assert.equal(saved.editor.lineNumbers, true);
     assert.equal(saved.editor.mode, 'mixed');
-    assert.equal(saved.general.theme, 'light');
+    assert.equal(saved.general, undefined);
     assert.equal(saved.commits.view, 'full');
     assert.deepEqual(saved.agents.claude, { model: 'sonnet' });
-    setTheme('dark');
     const again = await openSession([sampleItem('a.js')], { cwd });
     assert.equal(again.session.lineNumbers, true);
     assert.equal(again.session.layout, 'mixed');
     assert.equal(again.session.commits.commitView, 'full');
-    assert.equal(themeName(), 'light');
+    assert.equal(themeName(), 'dark');
   } finally {
     setTheme('dark');
     fs.rmSync(cwd, { recursive: true, force: true });
@@ -381,7 +380,6 @@ test('ctrl-c stays in every screen when no text is selected', async () => {
     'tasks',
     'npm',
     'packages',
-    'agents',
   ]) {
     session.pane = pane;
     session.pushInput('\x03');

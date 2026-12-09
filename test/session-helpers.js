@@ -72,6 +72,7 @@ const mockRepo = (initial, top) => {
   let items = [...initial];
   const added = [];
   const reverted = [];
+  const discarded = [];
   const unstageCalls = [];
   const commits = [];
   const commitDrops = [];
@@ -109,6 +110,7 @@ const mockRepo = (initial, top) => {
   return {
     added,
     reverted,
+    discarded,
     unstageCalls,
     commits,
     pulls,
@@ -146,6 +148,10 @@ const mockRepo = (initial, top) => {
         reverted.push(item);
         items = items.filter((entry) => entry !== item);
       }
+    },
+    discardFile: (top, rel) => {
+      discarded.push(rel);
+      items = items.filter((entry) => entry.file.newPath !== rel);
     },
     commit: (top, kind, message) => {
       commits.push({ top, kind, message });

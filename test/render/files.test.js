@@ -11,7 +11,8 @@ const ansi = require('../../lib/term/ansi.js');
 const { THEME, fg, bg, stripAnsi, BOLD, seq } = ansi;
 const { ESC, RESET, EL, visibleWidth } = ansi;
 
-const GIT_BUTTONS = 'add {2}unstage {2}delete {2}ignore {2}resolve {2}edit';
+const GIT_BUTTONS =
+  'add {2}unstage {2}delete {2}Discard {2}ignore {2}resolve {2}edit';
 const FILES_FOOTER = new RegExp(`^ 🢐esc {2}${GIT_BUTTONS}.*files {2}diffs`);
 
 test('header and file list keep a right-side gap', () => {
@@ -221,7 +222,7 @@ test('AC10 footer words highlight the bound letter', () => {
   });
   const dimRow = dim.rows[dim.rows.length - 1];
   assert.match(dimRow, FILES_FOOTER);
-  assert.match(dimRow, /delete {2}ignore/);
+  assert.match(dimRow, /delete {2}Discard {2}ignore/);
   assert.ok(!dimRow.includes('q'));
   assert.ok(!dimRow.includes('['));
   const mode = frame.buttons.find((hit) => hit.id === 'layout');
@@ -355,7 +356,7 @@ test('diff pane dims add on staged and unstage on unstaged', () => {
   const stagedRow = staged.rows[staged.rows.length - 1];
   const rest = seq(THEME.buttonFg, THEME.buttonBg);
   const hot = seq(THEME.buttonHotFg, THEME.buttonBg);
-  assert.match(stripAnsi(stagedRow), /add {2}unstage {2}delete {2}ignore/);
+  assert.match(stripAnsi(stagedRow), /add {2}unstage {2}delete {2}Discard/);
   assert.equal(
     staged.buttons.find((hit) => hit.id === 'add'),
     undefined,
@@ -1236,4 +1237,20 @@ test('find marks path matches and the active one is stronger', () => {
   const header = rows[0];
   assert.match(header.text, /demo: files/);
   assert.equal(header.raw.includes(bg(THEME.searchOnBg)), false);
+});
+
+test('the packages footer offers the npm check as ^refresh', () => {
+  const base = { repoName: 'demo', counts: {}, status: '', scroll: 0 };
+  const data = {
+    ready: true,
+    hasManifest: true,
+    deps: 0,
+    modules: { bytes: 0, count: 0, packages: [] },
+  };
+  const frame = render.renderFrame(
+    { ...base, pane: 'packages', packages: data, packagesCursor: 0 },
+    { width: 100, height: 12, color: false },
+  );
+  const footer = frame.rows.slice(-3).map(stripAnsi).join('\n');
+  assert.match(footer, /latest +\^refresh/);
 });

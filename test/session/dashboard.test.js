@@ -59,11 +59,6 @@ test('hotkeys open screens and Esc returns to the dashboard', async () => {
     await press(ui, 'escape');
     assert.equal(ui.pane, 'dashboard');
     assert.equal(ui.nav.tasksOpen, false);
-    ui.agents.listModels = async () => [];
-    await press(ui, 'a');
-    assert.equal(ui.pane, 'agents');
-    await press(ui, 'escape');
-    assert.equal(ui.pane, 'dashboard');
   } finally {
     await close();
   }
@@ -76,7 +71,7 @@ test('other keys do nothing, Esc and its button quit', async () => {
     ui.onQuit = () => {
       quit += 1;
     };
-    for (const key of ['j', 'k', 'down', 'up', 's', 'u', 'x']) {
+    for (const key of ['j', 'k', 'down', 'up', 's', 'u', 'x', 'a']) {
       await press(ui, key);
     }
     assert.equal(ui.pane, 'dashboard');
@@ -170,7 +165,7 @@ test('the dashboard pads below the header and above the footer', async () => {
     assert.equal(rows[1].trim(), '');
     assert.match(rows[2], /files/);
     const footer = rows.findIndex((row) =>
-      /🢐esc {2}light.*files {2}diffs/.test(row),
+      /🢐esc {2}pull.*files {2}diffs/.test(row),
     );
     assert.ok(footer > 2);
     assert.equal(rows[footer - 2].trim(), '');

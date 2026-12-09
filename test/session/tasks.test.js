@@ -530,9 +530,6 @@ test('the plan menus list .plan files, which keep their bytes', async () => {
   assert.deepEqual(changed, [
     '- [x] B1 high: A lone Escape ends the read loop on the file list',
   ]);
-  const agents = session.agents.planMenu();
-  assert.ok(agents.some((label) => label.startsWith('structured')));
-  assert.ok(!agents.some((label) => label.includes('spec')));
 });
 
 test('ctrl+w opens the location on the cursor line', async () => {
@@ -880,15 +877,12 @@ test('ctrl+w opens the file of a note and ctrl+c copies a task', async (t) => {
   assert.match(session.editor.text, /escape kindo\n/);
 });
 
-test('ctrl+s starts on the agents screen with the plan chosen', async () => {
+test('ctrl+s leaves the plan on the tasks screen', async () => {
   const { session } = await planScreen('blocks.md', SECTIONS);
-  // No agent CLI of this machine is found, so none is started
-  session.agents.env = { PATH: '' };
+  const before = session.notes.reviewPath;
   press(session, 'ctrl-s');
-  assert.equal(session.pane, 'agents');
-  assert.equal(session.mode, 'review');
-  assert.equal(session.agents.planPath, session.notes.reviewPath);
-  assert.equal(session.agents.jobs.length, 0);
+  assert.equal(session.pane, 'tasks');
+  assert.equal(session.notes.reviewPath, before);
 });
 
 test('a block stays in place when it opens in the editor', async () => {

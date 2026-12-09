@@ -151,3 +151,24 @@ test('the reports of npm are kept for each worktree', async () => {
     fs.rmSync(other, { recursive: true, force: true });
   }
 });
+
+test('reports that are switched off are not asked and count as 0', async () => {
+  forgetReports();
+  const root = tempDir('reslop-npm-wants-');
+  try {
+    const dir = project(root, 'app');
+    const { calls, collect } = counter();
+    const none = await reportCounts(dir, collect, {});
+    assert.deepEqual(none, { audit: 0, outdated: 0 });
+    assert.equal(calls.length, 0);
+    const audit = await reportCounts(dir, collect, { audit: true });
+    assert.deepEqual(audit, { audit: 2, outdated: 0 });
+    assert.deepEqual(calls, [['app', 'audit']]);
+    const outdated = await reportCounts(dir, collect, { outdated: true });
+    assert.deepEqual(outdated, { audit: 0, outdated: 3 });
+    assert.equal(calls.length, 2);
+  } finally {
+    forgetReports();
+    await removeTree(root);
+  }
+});

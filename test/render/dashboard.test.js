@@ -15,7 +15,6 @@ const { titleAside } = dashTable;
 const { ago } = require('../../lib/common/format.js');
 const dashboardPaint = require('../../lib/render/dashboard.js');
 const { runMetrics, branchesBlock, runsBlock, commitsBlock } = dashboardPaint;
-const { agentsBlock } = require('../../lib/render/agents.js');
 const dashBlocks = require('../../lib/render/dashboard-blocks.js');
 const { filesBlock, diffsBlock, npmBlock, npmContent, tasksBlock } = dashBlocks;
 const { parseReview } = require('../../lib/review/review.js');
@@ -723,86 +722,6 @@ test('commit counts use the header hotkey color', () => {
   assert.equal(count.bold, true);
 });
 
-test('agent status sits in the table and the header totals sessions', () => {
-  const tile = { key: 'a', title: 'agents' };
-  const model = {
-    agents: {
-      ready: true,
-      installed: 2,
-      total: 2,
-      running: 3,
-      items: [
-        { name: 'claude', bin: '/bin/claude', model: 'sonnet', running: 2 },
-        { name: 'cursor', bin: '', model: 'composer', running: 0 },
-      ],
-    },
-  };
-  const text = (line) => line.map((part) => part.text).join('');
-  // The parts of one agent: its bubble, name, and optional session count
-  const entryOf = (block, name) => {
-    for (const line of block.lines) {
-      const at = line.findIndex((part) => part.text === name);
-      if (at < 0) continue;
-      const before = line.slice(0, at + 1);
-      const start = before.findLastIndex((part) => part.text === '●');
-      return line.slice(start, at + 2);
-    }
-    return null;
-  };
-  for (let frame = 0; frame < 4; frame++) {
-    const block = agentsBlock(model, 40, 4, { now: 1, frame }, tile);
-    const header = text(block.titleLine);
-    assert.equal(header.startsWith('agents'), true);
-    assert.equal(header.endsWith('3'), true);
-    assert.equal(header.includes('run'), false);
-    assert.equal(header.includes('/'), false);
-    const total = block.titleLine.find((part) => part.text === '3');
-    assert.equal(total.tone, 'key');
-    assert.equal(total.bold, true);
-    const claude = entryOf(block, 'claude');
-    const lit = frame % 2 === 0;
-    assert.equal(claude[0].tone, lit ? 'add' : 'muted');
-    const name = claude.find((part) => part.text === 'claude');
-    assert.equal(name.tone, lit ? 'sha' : 'muted');
-    const sessions = claude.find((part) => part.text === ' (2)');
-    assert.equal(sessions.tone, lit ? 'add' : 'muted');
-    assert.equal(sessions.bold, true);
-    assert.equal(text(claude), '● claude (2)');
-    const cursor = entryOf(block, 'cursor');
-    assert.equal(cursor[0].tone, 'muted');
-    assert.equal(cursor.find((part) => part.text === 'cursor').tone, 'muted');
-    assert.equal(text(cursor).includes('0'), false);
-    const shown = text(block.lines[0]);
-    assert.equal(shown.includes('sonnet'), false);
-    assert.equal(shown.includes('missing'), false);
-  }
-});
-
-test('the agents panel lists agents in two columns', () => {
-  const tile = { key: 'a', title: 'agents' };
-  const names = ['claude', 'codex', 'cursor', 'junie', 'kilo'];
-  const items = names.map((name) => ({ name, bin: `/bin/${name}` }));
-  const model = { agents: { ready: true, running: 0, items } };
-  const text = (line) => line.map((part) => part.text).join('');
-  const context = { now: 1, frame: 0 };
-  const block = agentsBlock(model, 40, 4, context, tile);
-  const lines = block.lines.map(text);
-  assert.equal(lines.length, 3);
-  assert.match(lines[0], /^● claude +● junie +$/);
-  assert.match(lines[1], /^● codex +● kilo +$/);
-  assert.match(lines[2], /^● cursor +$/);
-  assert.equal(lines[0].indexOf('junie'), lines[1].indexOf('kilo'));
-  for (const line of block.lines) assert.ok(visibleWidth(text(line)) <= 40);
-  const low = agentsBlock(model, 40, 2, context, tile).lines.map(text);
-  assert.equal(low.length, 2);
-  assert.match(low[0], /claude.*cursor/);
-  assert.match(low[1], /codex.*junie/);
-  const narrow = agentsBlock(model, 12, 6, context, tile).lines.map(text);
-  assert.equal(narrow.length, 5);
-  assert.match(narrow[0], /^● claude +$/);
-  assert.match(narrow[4], /^● kilo +$/);
-});
-
 test('empty dashboard panels center their message', () => {
   const context = { now: 1, frame: 0 };
   const paint = (block, tile) => paintTile(tile, block, 42, 6, false);
@@ -913,16 +832,6 @@ test('empty dashboard panels center their message', () => {
     npmTile,
   );
   assertCentered(paint(npm, npmTile), 'no packages');
-
-  const agentTile = { key: 'a', title: 'agents' };
-  const agents = agentsBlock(
-    { agents: { ready: true, running: 0, items: [] } },
-    40,
-    5,
-    context,
-    agentTile,
-  );
-  assertCentered(paint(agents, agentTile), 'no agents');
 
   const scan = filesBlock(
     { files: { ready: false } },

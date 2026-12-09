@@ -287,6 +287,31 @@ test('update check does not block loading', async () => {
   assert.deepEqual(installed, ['0.1.6']);
 });
 
+test('update.check off makes no registry call', async () => {
+  let fetches = 0;
+  const fetch = async () => {
+    fetches++;
+    return { ok: true, json: async () => ({ version: '0.1.6' }) };
+  };
+  const { session, installed } = await openUpdating({ fetch });
+  session.updateCheck = false;
+  await session.openUpdate();
+  assert.equal(fetches, 0);
+  assert.deepEqual(installed, []);
+});
+
+test('update.check on still asks the registry', async () => {
+  let fetches = 0;
+  const fetch = async () => {
+    fetches++;
+    return { ok: true, json: async () => ({ version: '0.1.5' }) };
+  };
+  const { session } = await openUpdating({ fetch });
+  session.updateCheck = true;
+  await session.openUpdate();
+  assert.equal(fetches, 1);
+});
+
 test('patch update installs in the background', async () => {
   const { session, installed } = await openUpdating({ latest: '0.1.6' });
   await session.openUpdate();

@@ -307,3 +307,94 @@ test('close drains late reports before restoring cooked input', async () => {
   assert.equal(stdin.paused, true);
   assert.equal(stdin.listenerCount('data'), 0);
 });
+
+const frameOf = (text) => ({ text, rows: [text] });
+const SIZE = { width: 10, height: 1 };
+
+test('pause leaves the screen, stops reading, and resume comes back', () => {
+  const { term, stdin, stdout } = openTerm();
+  const seen = [];
+  const onData = (chunk) => seen.push(`${chunk}`);
+  term.enter();
+  term.startListening({ onData, onResize: () => {} });
+  assert.equal(stdin.listenerCount('data'), 1);
+  const before = stdout.dump().length;
+  term.pause();
+  assert.equal(stdin.listenerCount('data'), 0);
+  assert.equal(stdin.raw, false);
+  assert.equal(stdin.paused, true);
+  assert.equal(term.open, false);
+  assert.ok(stdout.dump().slice(before).includes(LEAVE_TERM));
+  stdin.emit('data', 'x');
+  assert.deepEqual(seen, []);
+  const left = stdout.dump().length;
+  term.resume();
+  assert.equal(stdin.listenerCount('data'), 1);
+  assert.equal(stdin.raw, true);
+  assert.equal(stdin.paused, false);
+  assert.equal(term.open, true);
+  assert.ok(stdout.dump().slice(left).includes(ENTER_TERM));
+  stdin.emit('data', 'y');
+  assert.deepEqual(seen, ['y']);
+});
+
+test('nothing is painted while the terminal is paused', () => {
+  const { term, stdout } = openTerm();
+  term.enter();
+  term.paint(frameOf('one'), SIZE, null);
+  term.pause();
+  const mark = stdout.dump().length;
+  term.paint(frameOf('two'), SIZE, null);
+  assert.equal(stdout.dump().length, mark);
+  term.resume();
+  term.paint(frameOf('two'), SIZE, null);
+  assert.ok(stdout.dump().slice(mark).includes('two'));
+});
+
+test('the first paint after resume is a full one', () => {
+  const { term, stdout } = openTerm();
+  term.enter();
+  term.paint(frameOf('same'), SIZE, null);
+  term.pause();
+  term.resume();
+  const mark = stdout.dump().length;
+  term.paint(frameOf('same'), SIZE, null);
+  assert.ok(stdout.dump().slice(mark).includes('same'));
+});
+
+test('pause drops a half key and the timer that would finish it', async () => {
+  const { term } = openTerm();
+  let fired = 0;
+  term.enter();
+  term.carry = '\x1b';
+  term.later('input-escape', () => fired++, 5, { ref: true });
+  term.pause();
+  assert.equal(term.carry, '');
+  await sleep(30);
+  assert.equal(fired, 0);
+});
+
+test('pause and resume twice do no harm; closed stays closed', async () => {
+  const { term, stdin } = openTerm();
+  term.enter();
+  term.startListening({ onData: () => {}, onResize: () => {} });
+  term.pause();
+  term.pause();
+  term.resume();
+  term.resume();
+  assert.equal(stdin.listenerCount('data'), 1);
+  term.pause();
+  await term.close();
+  term.resume();
+  assert.equal(term.open, false);
+  assert.equal(stdin.listenerCount('data'), 0);
+});
+
+test('resume does not open a terminal that was never opened', () => {
+  const { term, stdin, stdout } = openTerm();
+  term.pause();
+  term.resume();
+  assert.equal(term.open, false);
+  assert.equal(stdin.raw, false);
+  assert.equal(stdout.dump(), '');
+});

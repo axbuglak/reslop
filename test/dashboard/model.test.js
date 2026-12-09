@@ -613,7 +613,6 @@ test('dashboard hotkeys map to their blocks', () => {
     n: 'npm',
     r: 'run',
     t: 'tasks',
-    a: 'agents',
   };
   for (const key in pairs) {
     const block = pairs[key];
@@ -629,7 +628,7 @@ test('a dashboard session shows every block with live data', async () => {
     const text = frameText(ui);
     const body = text.split('\n').slice(1, -2).join('\n');
     const titles = ['files', 'diffs', 'commits', 'branches'];
-    titles.push('npm', 'agents', 'run', 'tasks');
+    titles.push('npm', 'run', 'tasks');
     const hits = ui.lastFrame.fileHits.map((hit) => hit.cursor);
     for (const title of titles) {
       assert.match(body, new RegExp(`(^|\\s)${title}[\\s─]`, 'm'), title);
