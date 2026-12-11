@@ -9,18 +9,27 @@ const { ui } = PALETTES.black;
 
 const MIN_CONTRAST = 3;
 const MAX_FLAT_LUMINANCE = 0.02;
+const MIN_STEP = 6;
 
-const BIG_SURFACES = [
-  'ctxBg',
+// The page behind everything stays true black
+const PAGE = ['ctxBg', 'dashBg'];
+
+// The blocks that sit on the page: near black, and visibly not the page
+const BLOCKS = [
   'lineNoBg',
   'chromeBg',
   'headerBg',
-  'dashBg',
   'dashTileBg',
   'dashRowBg',
+  'dashDimTileBg',
+  'dashDimRowBg',
   'noteBg',
-  'splitGutterBg',
 ];
+
+// The lines between blocks
+const BORDERS = ['splitGutterBg', 'tileEdgeBg', 'tileDimEdgeBg'];
+
+const BIG_SURFACES = [...PAGE, ...BLOCKS];
 
 // Every text color that is painted on a given background
 const PAIRS = [
@@ -111,12 +120,32 @@ test('the black theme has no light surface behind large areas', () => {
   }
 });
 
-test('the big surfaces of the black theme are pure black', () => {
-  for (const key of BIG_SURFACES) {
-    assert.deepEqual(ui[key], [0, 0, 0], key);
+test('the page of the black theme is pure black', () => {
+  for (const key of PAGE) assert.deepEqual(ui[key], [0, 0, 0], key);
+});
+
+test('the blocks of the black theme stand out from the page', () => {
+  for (const key of BLOCKS) {
+    assert.ok(Math.max(...ui[key]) >= MIN_STEP, `${key} is not lifted`);
   }
-  for (const key of ['dashDimTileBg', 'dashDimRowBg']) {
-    assert.deepEqual(ui[key], [0, 0, 0], key);
+});
+
+test('the borders of the black theme are lighter than the blocks', () => {
+  const lighter = (border, block) => {
+    const step = Math.max(...ui[border]) - Math.max(...ui[block]);
+    assert.ok(step >= MIN_STEP, `${border} over ${block}`);
+  };
+  lighter('splitGutterBg', 'ctxBg');
+  lighter('tileEdgeBg', 'dashTileBg');
+  lighter('tileEdgeBg', 'dashRowBg');
+  lighter('tileDimEdgeBg', 'dashDimTileBg');
+  lighter('tileDimEdgeBg', 'dashDimRowBg');
+});
+
+test('the other themes draw no border around a tile', () => {
+  for (const name of ['dark', 'light']) {
+    assert.equal(PALETTES[name].ui.tileEdgeBg, null, name);
+    assert.equal(PALETTES[name].ui.tileDimEdgeBg, null, name);
   }
 });
 
@@ -141,6 +170,7 @@ test('every raised surface of the black theme stays dark', () => {
     'stagedDelCharBg',
     'stagedAddLineBg',
     'stagedAddCharBg',
+    ...BORDERS,
   ];
   for (const key of raised) {
     assert.ok(Math.max(...ui[key]) <= 0x40, key);

@@ -343,7 +343,7 @@ test('disk watch reloads without leaving the current screen', async () => {
   const c = sampleItem('c.js');
   const { session, repo } = await openWatched([a, b]);
   session.uiOpen = true;
-  session.dispatch('next');
+  session.dispatch('nextFile');
   await session.ops.idle();
   session.scroll = 6;
   session.selection = { start: { x: 1, y: 1 }, end: { x: 2, y: 1 } };

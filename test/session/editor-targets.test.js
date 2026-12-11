@@ -9,7 +9,7 @@ const { parseDiff, itemsFromFiles } = require('../../lib/diff/diff.js');
 const targets = require('../../lib/session/editor-targets.js');
 const { makeRepo } = require('../helpers.js');
 const { blockStart, blockStartIn, inWorktree } = targets;
-const { hunkSides, makeTemp, blockSides } = targets;
+const { hunkSides, makeTemp, blockSides, unitFileLine, targetOf } = targets;
 
 const line = (type, text, blockId = 0) => ({ type, text, blockId });
 
@@ -227,4 +227,193 @@ test('only an unstaged change of a file that exists is in the worktree', () => {
   assert.equal(inWorktree({ ...one, origin: 'staged' }), false);
   const [gone] = diffItems(numbered(5), null);
   assert.equal(inWorktree(gone), false);
+});
+
+test('unitFileLine maps cursor row to file line in full file view', () => {
+  const lines = Array.from({ length: 100 }, (_, i) => `line ${i + 1}`);
+  const text = `${lines.join('\n')}\n`;
+  const ui = {
+    nav: { reviewPath: 'src/main.js', unitLine: 62 },
+    items: [],
+    reads: { textOf: () => text },
+    composer: { liveFileText: () => null },
+  };
+  assert.equal(unitFileLine(ui), 63);
+
+  ui.nav.unitLine = 0;
+  assert.equal(unitFileLine(ui), 1);
+
+  ui.nav.unitLine = 999;
+  assert.equal(unitFileLine(ui), 100);
+});
+
+test('targetOf in diff and unit views returns cursor line target', () => {
+  const text = 'alpha\nbeta\ngamma\n';
+  const ui = {
+    nav: { pane: 'diff', reviewPath: 'src/a.js', unitLine: 1 },
+    items: [],
+    reads: { textOf: () => text },
+    composer: { liveFileText: () => null },
+    current: () => null,
+  };
+  assert.deepEqual(targetOf(ui), { kind: 'file', rel: 'src/a.js', line: 2 });
+
+  ui.nav.pane = 'unit';
+  ui.nav.unitLine = 2;
+  assert.deepEqual(targetOf(ui), { kind: 'file', rel: 'src/a.js', line: 3 });
+});
+
+test('unitFileLine maps add, context, and del rows correctly', () => {
+  const diffHunk = {
+    oldStart: 1,
+    oldCount: 3,
+    newStart: 1,
+    newCount: 3,
+    lines: [
+      line('ctx', 'L1'),
+      line('del', 'L2_old', 1),
+      line('del', 'L2_old_extra', 1),
+      line('add', 'L2_new', 1),
+      line('ctx', 'L3'),
+    ],
+  };
+  const diffHunkItem = {
+    origin: 'unstaged',
+    file: { newPath: 'test.txt' },
+    hunk: diffHunk,
+    blockId: 1,
+  };
+  const text = 'L1\nL2_new\nL3\n';
+  const ui = {
+    nav: { reviewPath: 'test.txt', unitLine: 0 },
+    items: [diffHunkItem],
+    reads: { textOf: () => text },
+    composer: { liveFileText: () => null },
+  };
+
+  // row 0: ctx L1 -> line 1
+  ui.nav.unitLine = 0;
+  assert.equal(unitFileLine(ui), 1);
+
+  // row 1: del L2_old -> maps to next line with newNo (add L2_new, line 2)
+  ui.nav.unitLine = 1;
+  assert.equal(unitFileLine(ui), 2);
+
+  // row 2: del L2_old_extra -> maps to next line with newNo (line 2)
+  ui.nav.unitLine = 2;
+  assert.equal(unitFileLine(ui), 2);
+
+  // row 3: add L2_new -> line 2
+  ui.nav.unitLine = 3;
+  assert.equal(unitFileLine(ui), 2);
+
+  // row 4: ctx L3 -> line 3
+  ui.nav.unitLine = 4;
+  assert.equal(unitFileLine(ui), 3);
+});
+
+test('unitFileLine on deletion at end of file maps to previous line', () => {
+  const eofHunk = {
+    oldStart: 1,
+    oldCount: 3,
+    newStart: 1,
+    newCount: 2,
+    lines: [
+      line('ctx', 'first'),
+      line('ctx', 'second'),
+      line('del', 'third_gone', 1),
+    ],
+  };
+  const eofItem = {
+    origin: 'unstaged',
+    file: { newPath: 'eof.txt' },
+    hunk: eofHunk,
+    blockId: 1,
+  };
+  const text = 'first\nsecond\n';
+  const ui = {
+    nav: { reviewPath: 'eof.txt', unitLine: 2 },
+    items: [eofItem],
+    reads: { textOf: () => text },
+    composer: { liveFileText: () => null },
+  };
+  assert.equal(unitFileLine(ui), 2);
+});
+
+test('unitFileLine handles CRLF and files without trailing newline', () => {
+  const crlfText = 'row1\r\nrow2\r\nrow3';
+  const ui = {
+    nav: { reviewPath: 'crlf.txt', unitLine: 1 },
+    items: [],
+    reads: { textOf: () => crlfText },
+    composer: { liveFileText: () => null },
+  };
+  assert.equal(unitFileLine(ui), 2);
+
+  ui.nav.unitLine = 2;
+  assert.equal(unitFileLine(ui), 3);
+});
+
+test('unitFileLine handles empty file and negative unitLine safely', () => {
+  const ui = {
+    nav: { reviewPath: 'empty.txt', unitLine: -10 },
+    items: [],
+    reads: { textOf: () => '' },
+    composer: { liveFileText: () => null },
+  };
+  assert.equal(unitFileLine(ui), 1);
+});
+
+test('targetOf handles deleted, renamed, and unicode/space paths', () => {
+  const deletedItem = {
+    origin: 'unstaged',
+    file: { oldPath: 'src/deleted file.js', isDeleted: true },
+    hunk: {
+      oldStart: 1,
+      oldCount: 2,
+      newStart: 0,
+      newCount: 0,
+      lines: [line('del', 'a', 1), line('del', 'b', 1)],
+    },
+    blockId: 1,
+  };
+  const uiDeleted = {
+    nav: { pane: 'diff', reviewPath: 'src/deleted file.js', unitLine: 0 },
+    items: [deletedItem],
+    reads: { textOf: () => '' },
+    composer: { liveFileText: () => null },
+    current: () => deletedItem,
+  };
+  assert.deepEqual(targetOf(uiDeleted), {
+    kind: 'block',
+    item: deletedItem,
+  });
+
+  const unicodeItem = {
+    origin: 'unstaged',
+    file: {
+      oldPath: 'src/прежний путь/föö.js',
+      newPath: 'src/новый путь/föö.js',
+    },
+    hunk: {
+      oldStart: 1,
+      oldCount: 1,
+      newStart: 1,
+      newCount: 1,
+      lines: [line('ctx', 'code')],
+    },
+    blockId: 1,
+  };
+  const uiUnicode = {
+    nav: { pane: 'diff', reviewPath: 'src/новый путь/föö.js', unitLine: 0 },
+    items: [unicodeItem],
+    reads: { textOf: () => 'code\n' },
+    composer: { liveFileText: () => null },
+    current: () => unicodeItem,
+  };
+  assert.deepEqual(targetOf(uiUnicode), {
+    kind: 'file',
+    rel: 'src/новый путь/föö.js',
+    line: 1,
+  });
 });

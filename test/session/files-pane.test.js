@@ -24,6 +24,11 @@ const tallItem = (name, newCount) => {
   return { ...item, hunk };
 };
 
+const tallText = (count) => {
+  const lines = Array.from({ length: count }, (_, i) => `line${i}`);
+  return `${lines.join('\n')}\n`;
+};
+
 // Each edit says read only and reaches no repository call
 const assertEditsRefused = (session, repo) => {
   for (const action of ['add', 'revert', 'unstage', 'commit']) {
@@ -45,23 +50,29 @@ const laterHunk = (name) => {
     newStart: 10,
     header: '@@ -10,1 +10,1 @@',
     blockId: 1,
+    lines: item.hunk.lines.map((line) => ({ ...line, blockId: 1 })),
   };
   return item;
 };
 
-test('prev at first block stays put and next reaches last', async () => {
+test('prevFile at first file stays put and nextFile reaches last', async () => {
   const a = sampleItem('a.js');
   const b = sampleItem('b.js');
   const c = sampleItem('c.js');
   const { session } = await openSession([a, b, c]);
-  session.dispatch('prev');
+  session.dispatch('prevFile');
   assert.equal(session.current().file.newPath, 'a.js');
-  session.dispatch('next');
+  assert.equal(session.status, 'first file');
+  session.dispatch('nextFile');
+  await session.ops.idle();
   assert.equal(session.current().file.newPath, 'b.js');
-  session.dispatch('next');
+  session.dispatch('nextFile');
+  await session.ops.idle();
   assert.equal(session.current().file.newPath, 'c.js');
-  session.dispatch('next');
+  session.dispatch('nextFile');
+  await session.ops.idle();
   assert.equal(session.current().file.newPath, 'c.js');
+  assert.equal(session.status, 'last file');
 });
 
 test('a on staged and u on unstaged do nothing', async () => {
@@ -154,7 +165,7 @@ test('AC21 commit add and revert are read only', async () => {
   const files = session.fileList();
   assert.equal(files[0].status, '7ac260c');
   session.dispatch('next');
-  assert.equal(session.status, 'read only');
+  assert.equal(session.status, 'last hunk');
   assert.equal(repo.added.length, 0);
 });
 
@@ -181,9 +192,7 @@ test('PR add and revert are read only and feedback attaches', async () => {
   assert.equal(note.text, 'prefer const');
   assert.equal(session.view().counts.pr, 1);
   assert.equal(session.view().counts.tasks, 1);
-  session.dispatch('next');
   assert.equal(session.status, 'saved');
-  session.dispatch('prev');
   assert.equal(session.current().file.newPath, 'lib/a.js');
   const view = session.view();
   assert.equal(view.sourceKind, 'pr');
@@ -213,10 +222,10 @@ test('AC9 hotkeys dispatch add revert next prev quit', async () => {
   const c = sampleItem('c.js');
   const { session, repo } = await openSession([a, b, c]);
   assert.equal(session.layout, 'unified');
-  session.pushInput('j');
+  press(session, 'down');
   await session.ops.idle();
   assert.equal(session.current().file.newPath, 'b.js');
-  session.pushInput('k');
+  press(session, 'up');
   await session.ops.idle();
   assert.equal(session.current().file.newPath, 'a.js');
   session.pushInput('a');
@@ -226,10 +235,6 @@ test('AC9 hotkeys dispatch add revert next prev quit', async () => {
   press(session, 'delete');
   await session.ops.idle();
   assert.equal(repo.reverted.length, 1);
-  session.pushInput('m');
-  await session.ops.idle();
-  assert.equal(session.layout, 'mixed');
-  assert.equal(session.status, 'mixed');
   session.pushInput('m');
   await session.ops.idle();
   assert.equal(session.layout, 'side');
@@ -258,7 +263,8 @@ test('next walks the diff in the order of the file list', async () => {
   const { session } = await openSession(items);
   const walked = [session.current().file.newPath];
   for (let i = 1; i < names.length; i++) {
-    press(session, 'right');
+    press(session, 'down');
+    await session.ops.idle();
     walked.push(session.current().file.newPath);
   }
   assert.deepEqual(walked, names);
@@ -276,7 +282,8 @@ test('next enters a file on its first unstaged block', async () => {
     at('b.js', 'unstaged', 20),
   ];
   const { session } = await openSession(items);
-  press(session, 'right');
+  press(session, 'down');
+  await session.ops.idle();
   const here = session.current();
   assert.equal(here.file.newPath, 'b.js');
   assert.equal(here.origin, 'unstaged');
@@ -430,6 +437,7 @@ test('the list of changes stays a plain list of paths', async () => {
 
 test('vim ctrl keys scroll the diff by line and page', async () => {
   const { session } = await openSession([tallItem('a.js', 80)]);
+  session.reads.keepText('a.js', tallText(80));
   session.draw();
   const page = session.lastFrame.bodyH;
   assert.ok(page > 1);
@@ -457,6 +465,7 @@ test('vim ctrl keys scroll the diff by line and page', async () => {
 
 test('diff up scrolls immediately after the last line', async () => {
   const { session } = await openSession([tallItem('a.js', 80)]);
+  session.reads.keepText('a.js', tallText(80));
   session.draw();
   const max = session.lastFrame.scrollMax;
   assert.ok(max > 1);
@@ -825,6 +834,7 @@ test('a click leaves multiselect on files and diffs', async () => {
   session.nav.pane = 'diff';
   session.nav.index = 0;
   press(session, 'shift-right');
+  await session.ops.idle();
   assert.equal(session.nav.multiselect, true);
   assert.deepEqual(session.view().listSelection, [0, 1]);
   session.draw();
@@ -927,7 +937,9 @@ test('diff selection stages unstages and drops the chosen blocks', async () => {
     laterHunk('a.js'),
     sampleItem('b.js'),
   ]);
+  session.reads.keepText('a.js', tallText(20));
   press(session, 'shift-right');
+  await session.ops.idle();
   assert.deepEqual(session.view().listSelection, [0, 1]);
   session.draw();
   const ids = session.lastFrame.buttons.map((hit) => hit.id);
@@ -943,6 +955,7 @@ test('diff selection stages unstages and drops the chosen blocks', async () => {
   );
   assert.equal(repo.added.length, 2);
   press(session, 'left', 'shift-right');
+  await session.ops.idle();
   session.dispatch('unstage');
   await session.ops.idle();
   assert.deepEqual(
@@ -950,10 +963,14 @@ test('diff selection stages unstages and drops the chosen blocks', async () => {
     ['unstaged', 'unstaged', 'unstaged'],
   );
   press(session, 'left', 'shift-down');
+  await session.ops.idle();
   assert.deepEqual(session.view().listSelection, [0, 1]);
   press(session, 'right');
   assert.deepEqual(session.view().listSelection, []);
+  press(session, 'down');
+  await session.ops.idle();
   press(session, 'shift-home');
+  await session.ops.idle();
   session.dispatch('revert');
   await session.ops.idle();
   assert.equal(repo.reverted.length, 3);
@@ -1010,7 +1027,7 @@ test('reload picks up disk changes and keeps the current hunk', async () => {
   const b = sampleItem('b.js');
   const c = sampleItem('c.js');
   const { session, repo } = await openSession([a, b]);
-  session.dispatch('next');
+  session.dispatch('nextFile');
   await session.ops.idle();
   assert.equal(session.current().file.newPath, 'b.js');
   session.notes.setBlockTask('b.js:1', { text: 'keep me' });

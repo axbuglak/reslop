@@ -6,7 +6,8 @@
   - Add a settings page, opened with `,`
   - Keep settings in a global file and in `.reslop` per repo; the repo wins
   - Switch dashboard tiles off in the settings
-  - Add the black theme: `general.theme` is `dark`, `light` or `black`, with a pure black background and no light blocks
+  - Add the black theme: `general.theme` is `dark`, `light` or `black`, with a pure black page and no light blocks
+  - Show the blocks of the black theme: the header, footer, notes and dashboard tiles are a shade lighter than the page, tiles have a lighter border, and the split diff has a lighter line between its sides
 - Editing in nvim or vim
   - Open nvim, vim or a custom command in the same terminal for `e` and for the `where` of a task, when `editor.program` says so
   - Read a change in `nvim -d` with both sides of the hunk

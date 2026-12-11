@@ -291,3 +291,41 @@ test('nextChoice skips the values that cannot be used', () => {
     'vim',
   );
 });
+
+test('the icons setting is nerd or emoji and defaults to nerd', (t) => {
+  const { root, home, env } = setup(t);
+  const row = settings.SCHEMA.find((item) => item.key === 'general.icons');
+  assert.deepEqual(row.values, ['nerd', 'emoji']);
+  assert.equal(row.default, 'nerd');
+  const icons = () => settings.settingValues(root, env)['general.icons'];
+  assert.equal(icons(), 'nerd');
+  assert.equal(readUiPrefs(root, env).icons, 'nerd');
+  writeAt(path.join(home, 'settings.json'), { general: { icons: 'emoji' } });
+  assert.equal(icons(), 'emoji');
+  assert.equal(readUiPrefs(root, env).icons, 'emoji');
+  writeAt(path.join(root, '.reslop'), { general: { icons: 'bogus' } });
+  assert.equal(icons(), 'emoji');
+});
+
+test('the icons setting persists globally and per repo', (t) => {
+  const { root, home, env } = setup(t);
+  const found = () => settings.readSettings(root, env).get('general.icons');
+  assert.ok(
+    settings.saveSetting('global', root, 'general.icons', 'emoji', env),
+  );
+  const file = path.join(home, 'settings.json');
+  assert.equal(
+    JSON.parse(fs.readFileSync(file, 'utf8')).general.icons,
+    'emoji',
+  );
+  assert.deepEqual(found(), { value: 'emoji', source: 'global' });
+  assert.ok(settings.saveSetting('repo', root, 'general.icons', 'nerd', env));
+  const repo = JSON.parse(fs.readFileSync(path.join(root, '.reslop'), 'utf8'));
+  assert.equal(repo.general.icons, 'nerd');
+  assert.deepEqual(found(), { value: 'nerd', source: 'repo' });
+  assert.equal(readUiPrefs(root, env).icons, 'nerd');
+  assert.equal(
+    settings.saveSetting('repo', root, 'general.icons', 'blue', env),
+    false,
+  );
+});

@@ -127,7 +127,8 @@ test('feedback templates count reuse on another hunk, not a save', async () => {
   press(session, 'ctrl-s');
   assert.equal(session.notes.templates.length, 1);
   assert.equal(session.notes.templates[0].count, 1);
-  session.dispatch('next');
+  session.dispatch('nextFile');
+  await session.ops.idle();
   session.dispatch('blockTask');
   session.pushInput('extract helper');
   press(session, 'ctrl-s');

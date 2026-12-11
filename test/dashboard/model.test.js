@@ -21,6 +21,7 @@ const dashboardSession = require('../../lib/session/dashboard.js');
 const { Dashboard, classify, ageDelay } = dashboardSession;
 const { UNKNOWN_PATH } = require('../../lib/dashboard/watch.js');
 const { actionFromKey, DASH_BLOCKS } = require('../../lib/input/actions.js');
+const { folderIcon } = require('../../lib/render/icons.js');
 const helpers = require('../helpers.js');
 const { makeRepo, tempDir, waitUntil } = helpers;
 const { openDashboard, frameText } = helpers;
@@ -637,7 +638,7 @@ test('a dashboard session shows every block with live data', async () => {
     assert.match(body, /main/);
     assert.match(text, /\+0\/1\s+-0\/0/);
     assert.match(text, /0\/1/);
-    assert.match(text, /📁 lib/);
+    assert.match(text, new RegExp(`${folderIcon().trim()}\\s+lib`));
   } finally {
     await close();
   }

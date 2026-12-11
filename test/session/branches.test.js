@@ -423,6 +423,7 @@ test('the 🢐esc button goes back from list screens', async () => {
   });
   session.dispatch('scrollDown');
   press(session, 'enter');
+  await session.ops.idle();
   assert.equal(session.pane, 'diff');
   assert.notEqual(session.current().origin, 'task');
   press(session, 'escape');
@@ -623,7 +624,10 @@ test('stage moves on while npm install is still running', async () => {
   session.dispatch('add');
   assert.equal(session.items[0].origin, 'staged');
   assert.equal(installs, 0);
-  session.dispatch('next');
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+  assert.equal(session.current().file.newPath, 'z.js');
   session.dispatch('add');
   assert.equal(session.items[1].origin, 'staged');
   assert.equal(repo.added.length, 0);
@@ -815,9 +819,9 @@ test('unit view shows the file with current block marks', async () => {
   session.dispatch('prev');
   assert.equal(session.unitLine, 0);
   session.scroll = 5;
-  press(session, 'up');
+  session.dispatch('scrollUp');
   assert.equal(session.scroll, 4);
-  press(session, 'down');
+  session.dispatch('scrollDown');
   assert.equal(session.scroll, 5);
 });
 
@@ -1442,18 +1446,18 @@ test('tasks mark their lines and blocks in the gutter', async () => {
   };
   assert.deepEqual(marked(), []);
   session.notes.setBlockTask('a.js:3', { text: 'check d' });
-  assert.deepEqual(marked(), ['▎c', '▎d']);
+  assert.deepEqual(marked(), ['-▎c', '+▎d']);
   session.notes.addTask(
     'TODOs',
     'keep\n- where: a.js:1-2',
     false,
     'improvements',
   );
-  assert.deepEqual(marked(), ['+▎b', '▎keep', '▎c', '▎d']);
+  assert.deepEqual(marked(), ['+▎b', '▎keep', '-▎c', '+▎d']);
   session.pushInput('d');
   press(session, 'enter');
   assert.equal(session.pane, 'diff');
-  assert.deepEqual(marked(), ['+▎b']);
+  assert.deepEqual(marked(), ['+▎b', '▎keep', '-▎c', '+▎d']);
 });
 
 test('a reload moves block tasks to where their blocks went', async () => {

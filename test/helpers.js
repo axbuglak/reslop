@@ -213,6 +213,7 @@ const openRepoSession = async (cwd, extra = {}) => {
   });
   await ui.ensureRepo();
   await ui.load();
+  await ui.ops.idle();
   return ui;
 };
 

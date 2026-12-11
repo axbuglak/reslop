@@ -240,6 +240,7 @@ const openSession = async (items, extra = {}) => {
   session.dashboard.tasks.npm.request = () => {};
   session.dashboard.runNpm = async () => {};
   await session.load();
+  await session.ops.idle();
   return { session, repo, stdout, cwd };
 };
 

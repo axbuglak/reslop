@@ -53,7 +53,7 @@ test('a diff frame in the black theme has no light background', () => {
   }
 });
 
-test('a diff frame in the black theme paints the black header bar', () => {
+test('a diff frame in the black theme paints a near black header bar', () => {
   try {
     ansi.setTheme('black');
     const frame = render.renderFrame(diffView('unstaged'), {
@@ -64,7 +64,8 @@ test('a diff frame in the black theme paints the black header bar', () => {
     const { headerBg, headerRepoFg } = ansi.THEME;
     const bar = frame.rows.find((row) => row.includes(ansi.bg(headerBg)));
     assert.ok(bar);
-    assert.deepEqual(headerBg, [0, 0, 0]);
+    assert.ok(Math.max(...headerBg) > 0);
+    assert.ok(Math.max(...headerBg) <= 0x20);
     assert.ok(Math.min(...headerRepoFg) > 0xc0);
   } finally {
     ansi.setTheme('dark');

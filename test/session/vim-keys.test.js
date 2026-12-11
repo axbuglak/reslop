@@ -27,9 +27,9 @@ const fakeTerm = () => {
   };
 };
 
-const keys = (keymap) => {
+const keys = (keymap, pane) => {
   const term = fakeTerm();
-  return { term, vim: new VimKeys({ keymap, term }) };
+  return { term, vim: new VimKeys({ keymap, term, pane }) };
 };
 
 test('the default keymap leaves every key as it is', () => {
@@ -219,13 +219,13 @@ test('l changes nothing on the dashboard in any keymap', async (t) => {
 });
 
 const actionOf = (key, pane) => {
-  const { vim } = keys('vim');
+  const { vim } = keys('vim', pane);
   return actionFromKey(vim.translate(key), pane);
 };
 
-test('j and k scroll a diff while h and l pick the block', () => {
-  assert.equal(actionOf('j', 'diff'), 'scrollDown');
-  assert.equal(actionOf('k', 'diff'), 'scrollUp');
+test('j and k move the line of a diff while h and l pick the hunk', () => {
+  assert.equal(actionOf('j', 'diff'), 'lineDown');
+  assert.equal(actionOf('k', 'diff'), 'lineUp');
   assert.equal(actionOf('h', 'diff'), 'prev');
   assert.equal(actionOf('l', 'diff'), 'next');
   assert.equal(actionOf('h', 'unit'), 'prev');

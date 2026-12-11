@@ -158,7 +158,7 @@ Settings live in two files. A value in `.reslop` of the repo wins over the same 
 }
 ```
 
-`general.theme` is `dark` (the default), `light` or `black`. `black` is dark with a pure black background: the file header, the side panels and the dashboard tiles are black too, and selected rows and popups are only a shade lighter.
+`general.theme` is `dark` (the default), `light` or `black`. `black` is dark with a pure black page behind the code and the dashboard. The file header, the footer, the notes and the dashboard tiles are a shade lighter, so that every block can be seen, and each tile has a lighter border; the gutter of a split diff is a lighter line too.
 
 ### Editing in nvim or vim
 

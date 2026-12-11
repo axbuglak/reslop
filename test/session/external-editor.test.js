@@ -296,8 +296,9 @@ test('built-in leaves the built-in editor alone', async (t) => {
   assert.equal(ui.status, '');
 });
 
-test('e on a diff opens the file at the block', async (t) => {
+test('e on a diff opens the file at the cursor line', async (t) => {
   const { ui, spawned, repo } = await open(t);
+  ui.nav.unitLine = 2;
   await keyE(ui, 'diff');
   assert.equal(spawned.length, 1);
   assert.equal(spawned[0].args[0], '+3');
@@ -335,20 +336,19 @@ test('read-only mode edits a copy with -R, not the file', async (t) => {
   assert.equal(repo.read('lib/a.js'), before);
 });
 
-test('a change that cannot be written opens -R -d', async (t) => {
+test('a change that cannot be written edits a copy with -R', async (t) => {
   const { ui, repo, spawned } = await open(t);
   ui.capabilities = { ...ui.capabilities, changes: false };
   ui.readOnly = true;
+  ui.nav.unitLine = 2;
   await keyE(ui, 'diff');
   assert.equal(spawned.length, 1);
   const args = spawned[0].args;
   assert.equal(args[0], '-R');
-  assert.equal(args.includes('-d'), true);
-  const [oldFile, newFile] = args.slice(args.indexOf('-d') + 1);
-  assert.equal(path.basename(oldFile), 'a.js');
-  assert.equal(path.basename(newFile), 'a.js');
-  assert.notEqual(path.dirname(oldFile), path.dirname(newFile));
-  assert.equal(fs.existsSync(path.dirname(path.dirname(oldFile))), false);
+  assert.equal(args[1], '+3');
+  const file = args.at(-1);
+  assert.equal(path.basename(file), 'a.js');
+  assert.equal(fs.existsSync(file), false);
   assert.equal(repo.read('lib/a.js'), 'one\ntwo\nthree\n');
 });
 
@@ -357,9 +357,9 @@ test('the temporary folder goes when the program fails', async (t) => {
   ui.capabilities = { ...ui.capabilities, changes: false };
   exit.throws = new Error('nope');
   const seen = [];
-  const make = ui.external.planBlock.bind(ui.external);
-  ui.external.planBlock = (item) => {
-    const plan = make(item);
+  const make = ui.external.planFile.bind(ui.external);
+  ui.external.planFile = async (target) => {
+    const plan = await make(target);
     seen.push(plan.file);
     return plan;
   };
@@ -433,4 +433,69 @@ test('the settings offer nvim and vim only when on PATH', async (t) => {
   assert.equal(ui.external.available('built-in'), true);
   have.clear();
   assert.equal(ui.external.available('nvim'), false);
+});
+
+test('planFile in read-only mode keeps extension and cleans up', async (t) => {
+  const { ui } = await open(t);
+  ui.capabilities = { ...ui.capabilities, changes: false };
+  ui.readOnly = true;
+  ui.reads.loadText = async () => 'def hello():\n    pass\n';
+  const plan = await ui.external.planFile({
+    kind: 'file',
+    rel: 'src/module/sub file.py',
+    line: 2,
+  });
+  assert.equal(plan.readOnly, true);
+  assert.equal(plan.line, 2);
+  assert.equal(path.extname(plan.file), '.py');
+  assert.equal(path.basename(plan.file), 'sub file.py');
+  assert.equal(fs.existsSync(plan.file), true);
+  assert.equal(fs.readFileSync(plan.file, 'utf8'), 'def hello():\n    pass\n');
+  plan.cleanup();
+  assert.equal(fs.existsSync(plan.file), false);
+  assert.equal(fs.existsSync(path.dirname(plan.file)), false);
+});
+
+test('planBlock respects target.line when provided', async (t) => {
+  const { ui } = await open(t);
+  ui.capabilities = { ...ui.capabilities, changes: false };
+  ui.readOnly = true;
+  const mockItem = {
+    origin: 'unstaged',
+    file: { oldPath: 'src/lib.js', newPath: 'src/lib.js' },
+    hunk: {
+      oldStart: 1,
+      oldCount: 3,
+      newStart: 1,
+      newCount: 3,
+      lines: [
+        { type: 'ctx', text: 'a', blockId: 1 },
+        { type: 'add', text: 'b', blockId: 1 },
+        { type: 'ctx', text: 'c', blockId: 1 },
+      ],
+    },
+    blockId: 1,
+  };
+  const plan = ui.external.planBlock(mockItem, { line: 55 });
+  try {
+    assert.equal(plan.line, 55);
+    assert.equal(plan.readOnly, true);
+    assert.equal(path.basename(plan.file), 'lib.js');
+  } finally {
+    plan.cleanup();
+  }
+});
+
+test('built-in editor fallback lands on the cursor line', async (t) => {
+  const prefs = { program: 'built-in', command: '' };
+  const { ui } = await open(t, prefs);
+  ui.nav.pane = 'unit';
+  ui.nav.reviewPath = 'lib/a.js';
+  ui.nav.unitLine = 2; // line 3 of lib/a.js ('three\n')
+  press(ui, 'e');
+  await settle(ui);
+  assert.equal(ui.mode, 'compose');
+  assert.equal(ui.composer.composeKind, 'file');
+  // 'one\ntwo\nthree\n' -> line 1 starts at 0, line 2 at 4, line 3 at 8
+  assert.equal(ui.composer.editor.cursor, 8);
 });

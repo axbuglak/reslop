@@ -10,34 +10,42 @@ const { REPO_TASKS_LABEL } = require('../../lib/common/files.js');
 const ansi = require('../../lib/term/ansi.js');
 const { THEME, fg, bg, stripAnsi, BOLD, seq } = ansi;
 const { ESC, RESET, EL, visibleWidth } = ansi;
+const { setIconMode } = require('../../lib/render/icons.js');
 
 const GIT_BUTTONS =
   'add {2}unstage {2}delete {2}Discard {2}ignore {2}resolve {2}edit';
 const FILES_FOOTER = new RegExp(`^ 🢐esc {2}${GIT_BUTTONS}.*files {2}diffs`);
 
 test('header and file list keep a right-side gap', () => {
-  const view = {
-    pane: 'files',
-    files: [{ path: 'a.js', status: 'unstaged', remaining: 1, firstIndex: 0 }],
-    fileCursor: 0,
-    repoName: 'demo',
-    counts: { staged: 0, unstaged: 1, untracked: 0 },
-    status: '',
-    scroll: 0,
-  };
-  const frame = render.renderFrame(view, {
-    width: 40,
-    height: 8,
-    color: false,
-  });
-  const header = stripAnsi(frame.rows[0]);
-  assert.equal(header.startsWith(' '), true);
-  assert.equal(header.endsWith(' '), true);
-  assert.ok(header.includes(`👁️  reslop ${version}`));
-  const row = stripAnsi(frame.rows[2]);
-  assert.equal(row.endsWith('  '), true);
-  assert.match(row, /^ {2}js a\.js/);
-  assert.equal(row.includes('▶'), false);
+  try {
+    setIconMode('emoji');
+    const view = {
+      pane: 'files',
+      files: [
+        { path: 'a.js', status: 'unstaged', remaining: 1, firstIndex: 0 },
+      ],
+      fileCursor: 0,
+      repoName: 'demo',
+      counts: { staged: 0, unstaged: 1, untracked: 0 },
+      status: '',
+      scroll: 0,
+    };
+    const frame = render.renderFrame(view, {
+      width: 40,
+      height: 8,
+      color: false,
+    });
+    const header = stripAnsi(frame.rows[0]);
+    assert.equal(header.startsWith(' '), true);
+    assert.equal(header.endsWith(' '), true);
+    assert.ok(header.includes(`👁️  reslop ${version}`));
+    const row = stripAnsi(frame.rows[2]);
+    assert.equal(row.endsWith('  '), true);
+    assert.match(row, /^ {2}js a\.js/);
+    assert.equal(row.includes('▶'), false);
+  } finally {
+    setIconMode('nerd');
+  }
 });
 
 test('file list keeps a blank line before and after', () => {
@@ -93,92 +101,102 @@ test('header last column uses the light grey bar background', () => {
 });
 
 test('file list leads with repository TODOs and a count', () => {
-  const files = [
-    {
-      path: REPO_TASKS_LABEL,
-      kind: 'tasks',
-      status: 'tasks',
-      remaining: 3,
-      staged: 1,
-      firstIndex: 0,
-    },
-    { path: 'a.js', status: 'unstaged', remaining: 1, firstIndex: 0 },
-  ];
-  const frame = render.renderFrame(
-    {
+  try {
+    setIconMode('emoji');
+    const files = [
+      {
+        path: REPO_TASKS_LABEL,
+        kind: 'tasks',
+        status: 'tasks',
+        remaining: 3,
+        staged: 1,
+        firstIndex: 0,
+      },
+      { path: 'a.js', status: 'unstaged', remaining: 1, firstIndex: 0 },
+    ];
+    const frame = render.renderFrame(
+      {
+        pane: 'files',
+        files,
+        fileCursor: 0,
+        repoName: 'demo',
+        counts: { staged: 0, unstaged: 1, untracked: 0, tasks: 3 },
+        status: '',
+        scroll: 0,
+      },
+      { width: 120, height: 8, color: false },
+    );
+    const lead = stripAnsi(frame.rows[2]);
+    const file = stripAnsi(frame.rows[3]);
+    assert.ok(lead.startsWith('  📋 '));
+    assert.ok(lead.includes('Project Tasks:'));
+    assert.equal(lead.includes('▶'), false);
+    assert.match(lead, /1\/3\s*$/);
+    assert.match(file, /a\.js/);
+    assert.ok(!file.includes('Repository'));
+    assert.ok(!lead.includes('demo'));
+    assert.equal(frame.fileHits[0].y, 3);
+    const header = render.headerText({
       pane: 'files',
       files,
       fileCursor: 0,
       repoName: 'demo',
-      counts: { staged: 0, unstaged: 1, untracked: 0, tasks: 3 },
-      status: '',
-      scroll: 0,
-    },
-    { width: 120, height: 8, color: false },
-  );
-  const lead = stripAnsi(frame.rows[2]);
-  const file = stripAnsi(frame.rows[3]);
-  assert.ok(lead.startsWith('  📋 '));
-  assert.ok(lead.includes('Project Tasks:'));
-  assert.equal(lead.includes('▶'), false);
-  assert.match(lead, /1\/3\s*$/);
-  assert.match(file, /a\.js/);
-  assert.ok(!file.includes('Repository'));
-  assert.ok(!lead.includes('demo'));
-  assert.equal(frame.fileHits[0].y, 3);
-  const header = render.headerText({
-    pane: 'files',
-    files,
-    fileCursor: 0,
-    repoName: 'demo',
-  });
-  assert.ok(header.endsWith(`: ${REPO_TASKS_LABEL}`));
-  assert.ok(!header.includes('todo '));
-  assert.ok(!/\d+\/\d+/.test(header));
-  assert.ok(!header.includes('demo/'));
-  const colored = render.renderFrame(
-    {
-      pane: 'files',
-      files,
-      fileCursor: 0,
-      repoName: 'demo',
-      counts: { staged: 0, unstaged: 1, untracked: 0, tasks: 3 },
-      status: '',
-      scroll: 0,
-    },
-    { width: 64, height: 8, color: true },
-  );
-  const title = colored.rows[2];
-  assert.ok(title.includes(BOLD));
-  assert.ok(title.includes(fg(THEME.buttonHotFg)));
+    });
+    assert.ok(header.endsWith(`: ${REPO_TASKS_LABEL}`));
+    assert.ok(!header.includes('todo '));
+    assert.ok(!/\d+\/\d+/.test(header));
+    assert.ok(!header.includes('demo/'));
+    const colored = render.renderFrame(
+      {
+        pane: 'files',
+        files,
+        fileCursor: 0,
+        repoName: 'demo',
+        counts: { staged: 0, unstaged: 1, untracked: 0, tasks: 3 },
+        status: '',
+        scroll: 0,
+      },
+      { width: 64, height: 8, color: true },
+    );
+    const title = colored.rows[2];
+    assert.ok(title.includes(BOLD));
+    assert.ok(title.includes(fg(THEME.buttonHotFg)));
+  } finally {
+    setIconMode('nerd');
+  }
 });
 
 test('file list marks only the cursor row', () => {
-  const files = [
-    { path: 'a.js', status: 'unstaged', remaining: 1, firstIndex: 0 },
-    { path: 'b.js', status: 'staged', remaining: 1, firstIndex: 1 },
-  ];
-  const frame = render.renderFrame(
-    {
-      pane: 'files',
-      files,
-      fileCursor: 0,
-      reviewPath: 'b.js',
-      repoName: 'demo',
-      counts: { staged: 1, unstaged: 1, untracked: 0 },
-      status: '',
-      scroll: 0,
-    },
-    { width: 40, height: 8, color: true },
-  );
-  const cursor = frame.rows[2];
-  const other = frame.rows[3];
-  assert.match(stripAnsi(cursor), /^ {2}js a\.js/);
-  assert.match(stripAnsi(other), /^ {2}js b\.js/);
-  assert.ok(cursor.includes(bg(THEME.buttonBg)));
-  assert.ok(!other.includes(bg(THEME.buttonBg)));
-  assert.equal(stripAnsi(cursor).includes('▶'), false);
-  assert.equal(stripAnsi(other).includes('▶'), false);
+  try {
+    setIconMode('emoji');
+    const files = [
+      { path: 'a.js', status: 'unstaged', remaining: 1, firstIndex: 0 },
+      { path: 'b.js', status: 'staged', remaining: 1, firstIndex: 1 },
+    ];
+    const frame = render.renderFrame(
+      {
+        pane: 'files',
+        files,
+        fileCursor: 0,
+        reviewPath: 'b.js',
+        repoName: 'demo',
+        counts: { staged: 1, unstaged: 1, untracked: 0 },
+        status: '',
+        scroll: 0,
+      },
+      { width: 40, height: 8, color: true },
+    );
+    const cursor = frame.rows[2];
+    const other = frame.rows[3];
+    assert.match(stripAnsi(cursor), /^ {2}js a\.js/);
+    assert.match(stripAnsi(other), /^ {2}js b\.js/);
+    assert.ok(cursor.includes(bg(THEME.buttonBg)));
+    assert.ok(!other.includes(bg(THEME.buttonBg)));
+    assert.equal(stripAnsi(cursor).includes('▶'), false);
+    assert.equal(stripAnsi(other).includes('▶'), false);
+  } finally {
+    setIconMode('nerd');
+  }
 });
 
 test('AC10 footer words highlight the bound letter', () => {
@@ -765,42 +783,47 @@ test('file list dates are right-aligned', () => {
 });
 
 test('file list TODOs n/m aligns with file staged/remaining', () => {
-  const files = [
-    {
-      path: REPO_TASKS_LABEL,
-      kind: 'tasks',
-      status: 'tasks',
-      remaining: 5,
-      staged: 2,
-      firstIndex: 0,
-    },
-    {
-      path: 'a.js',
-      status: 'unstaged',
-      remaining: 4,
-      staged: 0,
-      added: 12,
-      removed: 5,
-      firstIndex: 0,
-    },
-  ];
-  const frame = render.renderFrame(
-    {
-      pane: 'files',
-      files,
-      fileCursor: 0,
-      repoName: 'demo',
-      counts: { staged: 0, unstaged: 1, untracked: 0, tasks: 5 },
-      status: '',
-      scroll: 0,
-    },
-    { width: 48, height: 8, color: false },
-  );
-  const todoRow = stripAnsi(frame.rows[2]);
-  const fileRow = stripAnsi(frame.rows[3]);
-  assert.match(todoRow, /2\/5\s*$/);
-  assert.match(fileRow, /0\/4\s*$/);
-  assert.equal(todoRow.lastIndexOf('/'), fileRow.lastIndexOf('/'));
+  try {
+    setIconMode('emoji');
+    const files = [
+      {
+        path: REPO_TASKS_LABEL,
+        kind: 'tasks',
+        status: 'tasks',
+        remaining: 5,
+        staged: 2,
+        firstIndex: 0,
+      },
+      {
+        path: 'a.js',
+        status: 'unstaged',
+        remaining: 4,
+        staged: 0,
+        added: 12,
+        removed: 5,
+        firstIndex: 0,
+      },
+    ];
+    const frame = render.renderFrame(
+      {
+        pane: 'files',
+        files,
+        fileCursor: 0,
+        repoName: 'demo',
+        counts: { staged: 0, unstaged: 1, untracked: 0, tasks: 5 },
+        status: '',
+        scroll: 0,
+      },
+      { width: 48, height: 8, color: false },
+    );
+    const todoRow = stripAnsi(frame.rows[2]);
+    const fileRow = stripAnsi(frame.rows[3]);
+    assert.match(todoRow, /2\/5\s*$/);
+    assert.match(fileRow, /0\/4\s*$/);
+    assert.equal(todoRow.lastIndexOf('/'), fileRow.lastIndexOf('/'));
+  } finally {
+    setIconMode('nerd');
+  }
 });
 
 test('file list paints git status colors', () => {
@@ -855,80 +878,88 @@ test('file list paints git status colors', () => {
 });
 
 test('files screen shows a folder tree, the active pick lighter', () => {
-  const files = [
-    {
-      path: 'lib/a.js',
-      status: 'unstaged',
-      remaining: 1,
-      staged: 0,
-      added: 2,
-      removed: 1,
-      bytes: 2048,
-      lines: 40,
-      firstIndex: 0,
-    },
-  ];
-  const folders = [
-    { key: '.', name: '/', depth: 0, files: 3, bytes: 4096, lines: 90 },
-    { key: 'lib', name: 'lib', depth: 1, files: 1, bytes: 2048, lines: 40 },
-  ].map((row) => ({ ...row, sized: true }));
-  const view = {
-    pane: 'files',
-    files,
-    fileScope: 'file',
-    folders,
-    folderCursor: 1,
-    fileCursor: 0,
-    repoName: 'demo',
-    counts: {},
-    status: '',
-    scroll: 0,
-  };
-  const options = { width: 110, height: 8, color: false };
-  const plain = render.renderFrame(view, options);
-  const top = stripAnsi(plain.rows[2]);
-  const row = stripAnsi(plain.rows[3]);
-  const leftW = 33;
-  assert.match(top.slice(0, leftW), /^ {2}📁 \/ demo repository 3 4KB 90 {2}$/);
-  assert.match(row.slice(0, leftW), /^ {4}📁 lib +1 2KB 40 {2}$/);
-  assert.match(
-    top.slice(leftW),
-    /^ {2}js a\.js +\+2 {2}-1 {2}0\/1 {2}2 KB {2}40 {2}$/,
-  );
-  const tree = plain.fileHits.filter((hit) => hit.folder);
-  assert.deepEqual(
-    tree.map((hit) => [hit.cursor, hit.x0, hit.x1]),
-    [
-      [0, 0, leftW],
-      [1, 0, leftW],
-    ],
-  );
-  const color = { ...options, color: true };
-  const strong = bg(THEME.checkBg);
-  const onFiles = render.renderFrame(view, color);
-  assert.ok(onFiles.rows[2].includes(strong));
-  assert.ok(!onFiles.rows[3].includes(strong));
-  assert.ok(onFiles.rows[2].includes(bg(THEME.buttonBg)));
-  assert.ok(onFiles.rows[3].includes(bg(THEME.ctxBg)));
-  const { mixRgb } = require('../../lib/render/log.js');
-  const noteFg = mixRgb(THEME.buttonBg, THEME.chromeFg, 0.25);
-  const note = ansi.paint(' demo repository', noteFg, THEME.buttonBg, true);
-  assert.ok(onFiles.rows[2].includes(note));
-  const onTree = render.renderFrame({ ...view, folderFocus: true }, color);
-  assert.ok(!onTree.rows[2].includes(strong));
-  assert.ok(onTree.rows[3].includes(strong));
-  const lead = `reslop ${version}`;
-  assert.ok(render.headerText(view).endsWith(`${lead}: demo: files`));
-  const onFolder = { ...view, folderFocus: true };
-  assert.ok(render.headerText(onFolder).endsWith(`${lead}: demo: files`));
-  const diffs = { ...view, fileScope: 'diff' };
-  assert.ok(render.headerText(diffs).endsWith(`${lead}: demo: files`));
-  const run = { ...view, pane: 'npm' };
-  assert.ok(render.headerText(run).endsWith(`${lead}: demo: run`));
-  const packages = { ...view, pane: 'packages' };
-  assert.ok(
-    render.headerText(packages).endsWith(`${lead}: demo: npm packages`),
-  );
+  try {
+    setIconMode('emoji');
+    const files = [
+      {
+        path: 'lib/a.js',
+        status: 'unstaged',
+        remaining: 1,
+        staged: 0,
+        added: 2,
+        removed: 1,
+        bytes: 2048,
+        lines: 40,
+        firstIndex: 0,
+      },
+    ];
+    const folders = [
+      { key: '.', name: '/', depth: 0, files: 3, bytes: 4096, lines: 90 },
+      { key: 'lib', name: 'lib', depth: 1, files: 1, bytes: 2048, lines: 40 },
+    ].map((row) => ({ ...row, sized: true }));
+    const view = {
+      pane: 'files',
+      files,
+      fileScope: 'file',
+      folders,
+      folderCursor: 1,
+      fileCursor: 0,
+      repoName: 'demo',
+      counts: {},
+      status: '',
+      scroll: 0,
+    };
+    const options = { width: 110, height: 8, color: false };
+    const plain = render.renderFrame(view, options);
+    const top = stripAnsi(plain.rows[2]);
+    const row = stripAnsi(plain.rows[3]);
+    const leftW = 33;
+    assert.match(
+      top.slice(0, leftW),
+      /^ {2}📁 \/ demo repository 3 4KB 90 {2}$/,
+    );
+    assert.match(row.slice(0, leftW), /^ {4}📁 lib +1 2KB 40 {2}$/);
+    assert.match(
+      top.slice(leftW),
+      /^ {2}js a\.js +\+2 {2}-1 {2}0\/1 {2}2 KB {2}40 {2}$/,
+    );
+    const tree = plain.fileHits.filter((hit) => hit.folder);
+    assert.deepEqual(
+      tree.map((hit) => [hit.cursor, hit.x0, hit.x1]),
+      [
+        [0, 0, leftW],
+        [1, 0, leftW],
+      ],
+    );
+    const color = { ...options, color: true };
+    const strong = bg(THEME.checkBg);
+    const onFiles = render.renderFrame(view, color);
+    assert.ok(onFiles.rows[2].includes(strong));
+    assert.ok(!onFiles.rows[3].includes(strong));
+    assert.ok(onFiles.rows[2].includes(bg(THEME.buttonBg)));
+    assert.ok(onFiles.rows[3].includes(bg(THEME.ctxBg)));
+    const { mixRgb } = require('../../lib/render/log.js');
+    const noteFg = mixRgb(THEME.buttonBg, THEME.chromeFg, 0.25);
+    const note = ansi.paint(' demo repository', noteFg, THEME.buttonBg, true);
+    assert.ok(onFiles.rows[2].includes(note));
+    const onTree = render.renderFrame({ ...view, folderFocus: true }, color);
+    assert.ok(!onTree.rows[2].includes(strong));
+    assert.ok(onTree.rows[3].includes(strong));
+    const lead = `reslop ${version}`;
+    assert.ok(render.headerText(view).endsWith(`${lead}: demo: files`));
+    const onFolder = { ...view, folderFocus: true };
+    assert.ok(render.headerText(onFolder).endsWith(`${lead}: demo: files`));
+    const diffs = { ...view, fileScope: 'diff' };
+    assert.ok(render.headerText(diffs).endsWith(`${lead}: demo: files`));
+    const run = { ...view, pane: 'npm' };
+    assert.ok(render.headerText(run).endsWith(`${lead}: demo: run`));
+    const packages = { ...view, pane: 'packages' };
+    assert.ok(
+      render.headerText(packages).endsWith(`${lead}: demo: npm packages`),
+    );
+  } finally {
+    setIconMode('nerd');
+  }
 });
 
 test('list screens show the selection without a marker', () => {

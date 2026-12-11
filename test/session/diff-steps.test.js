@@ -275,7 +275,8 @@ test('the file view steps hunk by hunk through a, u and delete', async (t) => {
   assert.equal(session.items.length, 2);
   assert.equal(session.index, 1);
   assert.match(addedText(session), /row39!/);
-  session.index = 0;
+  await run(session, 'left');
+  assert.equal(session.index, 0);
   await run(session, 'u');
   assert.equal(session.items[0].origin, 'unstaged');
   assert.equal(session.index, 1);

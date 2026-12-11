@@ -63,6 +63,8 @@
     "dashDimHeadBg": "#303038",
     "dashDimTileBg": "#121214",
     "dashDimRowBg": "#0c0c0e",
+    "tileEdgeBg": null,
+    "tileDimEdgeBg": null,
     "dashHeadMuted": "#f2f2fa",
     "dashCaptionFg": "#a0a0ac",
     "dashDelFg": "#ffd2d2",

@@ -911,3 +911,18 @@ test('a lint run shows its errors and warnings on the run row', () => {
   );
   assert.doesNotMatch(quiet.lines[0].map((part) => part.text).join(''), /err/);
 });
+
+test('a tile edge takes the border color only when the theme has one', () => {
+  const tile = { key: 'f', title: 'files' };
+  const block = { lines: [[seg('one')]] };
+  try {
+    ansi.setTheme('dark');
+    const plain = paintTile(tile, block, 20, 4, true)[1];
+    assert.ok(plain.startsWith(seq(THEME.chromeFg, THEME.dashTileBg)));
+    ansi.setTheme('black');
+    const framed = paintTile(tile, block, 20, 4, true)[1];
+    assert.ok(framed.startsWith(seq(THEME.chromeFg, THEME.tileEdgeBg)));
+  } finally {
+    ansi.setTheme('dark');
+  }
+});

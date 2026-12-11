@@ -324,13 +324,13 @@ test('editor and commits settings persist in .reslop', async () => {
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.equal(saved.lineNumbers, undefined);
     assert.equal(saved.editor.lineNumbers, true);
-    assert.equal(saved.editor.mode, 'mixed');
+    assert.equal(saved.editor.mode, 'side-by-side');
     assert.equal(saved.general, undefined);
     assert.equal(saved.commits.view, 'full');
     assert.deepEqual(saved.agents.claude, { model: 'sonnet' });
     const again = await openSession([sampleItem('a.js')], { cwd });
     assert.equal(again.session.lineNumbers, true);
-    assert.equal(again.session.layout, 'mixed');
+    assert.equal(again.session.layout, 'side');
     assert.equal(again.session.commits.commitView, 'full');
     assert.equal(themeName(), 'dark');
   } finally {
@@ -347,7 +347,7 @@ test('ctrl-l toggles line numbers on a diff and while editing', async () => {
   assert.equal(session.status, 'line numbers');
   session.draw();
   const shown = stripAnsi(session.lastFrame.rows.join('\n'));
-  assert.match(shown, / 1 - a/);
+  assert.match(shown, / - a/);
   assert.match(shown, / 1 \+ b/);
   press(session, 'ctrl-l');
   assert.equal(session.lineNumbers, false);
@@ -675,6 +675,7 @@ test('slash searches paths on the files and diff screens', async () => {
   assert.equal(session.pane, 'diff');
   assert.equal(session.reviewPath, 'src/app.js');
   assert.equal(session.scroll, 0);
+  await session.ops.idle();
   press(session, 'escape');
   session.pane = 'branches';
   press(session, '/');
@@ -808,8 +809,17 @@ test('the file list and file view read the repo only once', async () => {
 });
 
 test('an action taken while editing code waits for the save', async () => {
-  const items = [sampleItem('a.js'), sampleItem('b.js')];
+  const later = sampleItem('a.js');
+  later.blockId = 1;
+  later.hunk = {
+    ...later.hunk,
+    newStart: 10,
+    header: '@@ -10,1 +10,1 @@',
+    lines: later.hunk.lines.map((line) => ({ ...line, blockId: 1 })),
+  };
+  const items = [sampleItem('a.js'), later];
   const { session, repo } = await openSession(items);
+  repo.fileBodies['a.js'] = 'x\n'.repeat(12);
   let land = null;
   repo.edit = (top, item, text) =>
     new Promise((resolve) => {

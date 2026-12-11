@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const helpers = require('../helpers.js');
 const { openDashboard, frameText, press, tempDir } = helpers;
 const { themeName, setTheme } = require('../../lib/term/ansi.js');
+const { getIconMode, setIconMode } = require('../../lib/render/icons.js');
 
 const RM = { recursive: true, force: true, maxRetries: 10, retryDelay: 100 };
 
@@ -178,4 +179,20 @@ test('the editor row skips nvim and vim not on PATH', async (t) => {
   have.add('nvim');
   press(ui, 'enter');
   assert.equal(readGlobal(home).editor.program, 'nvim');
+});
+
+test('the icons row is shown and switches the icon set live', async (t) => {
+  const { ui, home } = await open(t);
+  t.after(() => setIconMode('nerd'));
+  assert.equal(getIconMode(), 'nerd');
+  press(ui, ',');
+  assert.match(frameText(ui), /icons\s+nerd\s+default/);
+  moveTo(ui, 'general.icons');
+  press(ui, 'enter');
+  assert.equal(readGlobal(home).general.icons, 'emoji');
+  assert.equal(getIconMode(), 'emoji');
+  assert.match(frameText(ui), /icons\s+emoji\s+global/);
+  press(ui, 'enter');
+  assert.equal(readGlobal(home).general.icons, 'nerd');
+  assert.equal(getIconMode(), 'nerd');
 });

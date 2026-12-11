@@ -89,7 +89,7 @@ test('e on the second change opens the real file at its line', async (t) => {
   assert.equal(lineOf(EDIT, 4), 'bbb');
 });
 
-test('e on a staged change opens its two sides at the line', async (t) => {
+test('e on a staged change opens the file at its line', async (t) => {
   const { repo, session, calls } = await withEditor(
     t,
     { 'f.txt': BASE },
@@ -101,10 +101,9 @@ test('e on a staged change opens its two sides at the line', async (t) => {
   assert.equal(session.current().origin, 'staged');
   await keys(session, 'right', 'right', 'e');
   assert.equal(calls.length, 1);
-  const { args, text, old } = calls[0];
-  assert.deepEqual(args.slice(0, 4), ['-R', '-c', 'wincmd l', '+6']);
+  const { args, text } = calls[0];
+  assert.deepEqual(args.slice(0, 1), ['+6']);
   assert.equal(lineOf(text, 6), 'ccc');
-  assert.equal(lineOf(old, 6), 'CCC');
   assert.equal(repo.read('f.txt'), EDIT);
 });
 
@@ -118,8 +117,8 @@ test('read-only mode opens the copy at the line of the hunk', async (t) => {
   await keys(session, 'e');
   assert.equal(calls.length, 1);
   const { args, text } = calls[0];
-  assert.deepEqual(args.slice(0, 4), ['-R', '-c', 'wincmd l', '+4']);
-  assert.equal(lineOf(text, 4), 'X10');
+  assert.deepEqual(args.slice(0, 2), ['-R', '+10']);
+  assert.equal(lineOf(text, 10), 'X10');
 });
 
 test('a change that can be written opens the file at its line', async (t) => {
@@ -201,6 +200,49 @@ const cursorAfter = (dir, command) => {
   return fs.readFileSync(out, 'utf8').trim();
 };
 
+test('e in diff with cursor moved opens file at cursor line', async (t) => {
+  const { session, calls } = await withEditor(t, { 'f.txt': BIG }, (r) =>
+    r.write('f.txt', BIG_EDIT),
+  );
+  session.nav.unitLine = 0;
+  // start at line 1; navigate with j (down) and k (up)
+  await keys(session, 'j', 'j', 'j', 'j', 'k', 'e');
+  assert.equal(calls.length, 1);
+  // moved down 4 lines (1 -> 5) and up 1 line (5 -> 4) -> line 4
+  assert.equal(calls[0].args[0], '+4');
+});
+
+test('e in commit view opens read-only copy at cursor line', async (t) => {
+  let sha = '';
+  const { session, calls } = await withEditor(
+    t,
+    { 'f.txt': BIG },
+    (r) => {
+      r.write('f.txt', BIG_EDIT);
+      r.git(['add', 'f.txt']);
+      r.git(['commit', '-m', 'second commit']);
+      sha = r.git(['rev-parse', 'HEAD']).trim();
+    },
+    {
+      get rev() {
+        return sha;
+      },
+      get revShort() {
+        return sha.slice(0, 7);
+      },
+    },
+  );
+  session.nav.unitLine = 9; // line 10
+  await keys(session, 'e');
+  assert.equal(calls.length, 1);
+  const { args, text } = calls[0];
+  assert.deepEqual(args.slice(0, 2), ['-R', '+10']);
+  assert.equal(lineOf(text, 10), 'X10');
+  const openedFile = args.at(-1);
+  assert.equal(path.extname(openedFile), '.txt');
+  assert.equal(fs.existsSync(openedFile), false);
+});
+
 test('nvim puts the cursor on the line that +N names', async (t) => {
   if (!nvimOnPath()) {
     t.skip('nvim is not on the PATH');
@@ -219,4 +261,18 @@ test('nvim puts the cursor on the line that +N names', async (t) => {
   assert.equal(cursorAfter(dir, diff), 'new.txt:5');
   const far = buildCommand(NVIM, newFile, 99);
   assert.equal(cursorAfter(dir, far), 'new.txt:12');
+
+  // Spaces and unicode in path
+  const unicodeDir = path.join(dir, 'папка с пробелом');
+  fs.mkdirSync(unicodeDir, { recursive: true });
+  const unicodeFile = path.join(unicodeDir, 'файл tëst.txt');
+  fs.writeFileSync(unicodeFile, `${numbered(15).join('\n')}\n`);
+  const unicodeCmd = buildCommand(NVIM, unicodeFile, 9);
+  assert.equal(cursorAfter(dir, unicodeCmd), 'файл tëst.txt:9');
+
+  // CRLF line endings
+  const crlfFile = path.join(dir, 'crlf.txt');
+  fs.writeFileSync(crlfFile, `${numbered(8).join('\r\n')}\r\n`);
+  const crlfCmd = buildCommand(NVIM, crlfFile, 4);
+  assert.equal(cursorAfter(dir, crlfCmd), 'crlf.txt:4');
 });

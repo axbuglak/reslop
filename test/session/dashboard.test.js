@@ -12,7 +12,7 @@ const dashboardPaint = require('../../lib/render/dashboard.js');
 const { branchesBlock } = dashboardPaint;
 const dashBlocks = require('../../lib/render/dashboard-blocks.js');
 const { filesBlock, diffsBlock, npmBlock, npmContent } = dashBlocks;
-const { badgeColors } = require('../../lib/render/icons.js');
+const { badgeColors, setIconMode } = require('../../lib/render/icons.js');
 const { paintBodyPackages } = require('../../lib/render/npm.js');
 const { Session } = require('../../lib/session/session.js');
 const { createGitRepo } = require('../../lib/git/git.js');
@@ -243,127 +243,137 @@ test('the root folder is labeled with a slash', () => {
 });
 
 test('the files share bar stays on a narrow tile', () => {
-  const model = {
-    files: {
-      ready: true,
-      total: { files: 4, bytes: 80, lines: 12 },
-      dirs: [{ key: 'lib', files: 2, bytes: 40, lines: 8 }],
-      exts: [{ key: '.js', files: 4, bytes: 80, lines: 12 }],
-      hot: { dirs: new Set(), exts: new Set() },
-      delta: null,
-    },
-  };
-  const tile = { key: 'f', title: 'files' };
-  const block = filesBlock(model, 36, 8, { now: 1 }, tile);
-  const text = (line) => line.map((part) => part.text).join('');
-  const header = text(block.titleLine);
-  const folder = text(block.lines[0]);
-  const ext = text(block.lines[1]);
-  assert.equal(header.startsWith('files'), true);
-  assert.ok(folder.indexOf('lib') > 0);
-  const end = (line, value) => {
-    const at = line.lastIndexOf(value);
-    return visibleWidth(line.slice(0, at + value.length));
-  };
-  assert.equal(end(header, 'size'), end(folder, '40'));
-  assert.equal(end(header, 'lines'), end(folder, '8'));
-  const sizeLabel = block.titleLine.find((part) => part.text === 'size');
-  const linesLabel = block.titleLine.find((part) => part.text === 'lines');
-  assert.equal(sizeLabel.tone, 'caption');
-  assert.equal(linesLabel.tone, 'caption');
-  const shareLabel = block.titleLine.find((part) => part.text === 'share');
-  assert.equal(shareLabel.tone, 'caption');
-  assert.equal(header.endsWith('share'), true);
-  assert.equal(end(header, 'share'), visibleWidth(folder));
-  assert.match(folder, /📁 lib/);
-  assert.equal(folder.includes('📁  '), false);
-  assert.equal(ext.indexOf('*.js'), folder.indexOf('lib'));
-  assert.match(ext, /^js \*\.js/);
-  const js = block.lines[1].find((part) => part.text === 'js');
-  const chip = badgeColors('yellow');
-  assert.deepEqual(js.bg, chip.bg);
-  assert.deepEqual(js.fg, chip.fg);
-  assert.equal(js.bold, true);
-  const folderIcon = block.lines[0].find((part) => part.text === '📁');
-  assert.equal(folderIcon.bg, null);
-  assert.equal(folder.includes('📄'), false);
-  assert.match(ext, /\*\.js/);
-  assert.equal(ext.includes('📄'), false);
-  assert.match(folder, /[█░]/);
-  assert.equal(folder.length, 36);
+  try {
+    setIconMode('emoji');
+    const model = {
+      files: {
+        ready: true,
+        total: { files: 4, bytes: 80, lines: 12 },
+        dirs: [{ key: 'lib', files: 2, bytes: 40, lines: 8 }],
+        exts: [{ key: '.js', files: 4, bytes: 80, lines: 12 }],
+        hot: { dirs: new Set(), exts: new Set() },
+        delta: null,
+      },
+    };
+    const tile = { key: 'f', title: 'files' };
+    const block = filesBlock(model, 36, 8, { now: 1 }, tile);
+    const text = (line) => line.map((part) => part.text).join('');
+    const header = text(block.titleLine);
+    const folder = text(block.lines[0]);
+    const ext = text(block.lines[1]);
+    assert.equal(header.startsWith('files'), true);
+    assert.ok(folder.indexOf('lib') > 0);
+    const end = (line, value) => {
+      const at = line.lastIndexOf(value);
+      return visibleWidth(line.slice(0, at + value.length));
+    };
+    assert.equal(end(header, 'size'), end(folder, '40'));
+    assert.equal(end(header, 'lines'), end(folder, '8'));
+    const sizeLabel = block.titleLine.find((part) => part.text === 'size');
+    const linesLabel = block.titleLine.find((part) => part.text === 'lines');
+    assert.equal(sizeLabel.tone, 'caption');
+    assert.equal(linesLabel.tone, 'caption');
+    const shareLabel = block.titleLine.find((part) => part.text === 'share');
+    assert.equal(shareLabel.tone, 'caption');
+    assert.equal(header.endsWith('share'), true);
+    assert.equal(end(header, 'share'), visibleWidth(folder));
+    assert.match(folder, /📁 lib/);
+    assert.equal(folder.includes('📁  '), false);
+    assert.equal(ext.indexOf('*.js'), folder.indexOf('lib'));
+    assert.match(ext, /^js \*\.js/);
+    const js = block.lines[1].find((part) => part.text === 'js');
+    const chip = badgeColors('yellow');
+    assert.deepEqual(js.bg, chip.bg);
+    assert.deepEqual(js.fg, chip.fg);
+    assert.equal(js.bold, true);
+    const folderIcon = block.lines[0].find((part) => part.text === '📁');
+    assert.equal(folderIcon.bg, null);
+    assert.equal(folder.includes('📄'), false);
+    assert.match(ext, /\*\.js/);
+    assert.equal(ext.includes('📄'), false);
+    assert.match(folder, /[█░]/);
+    assert.equal(folder.length, 36);
+  } finally {
+    setIconMode('nerd');
+  }
 });
 
 test('diff columns keep one space after the mark and fill the row', () => {
-  const group = (key) => ({
-    key,
-    added: 10,
-    removed: 3,
-    stagedAdded: 4,
-    stagedRemoved: 1,
-    staged: 1,
-    remaining: 2,
-    date: '2 days ago',
-  });
-  const model = {
-    diffs: {
-      files: 4,
-      dirs: [group('lib')],
-      exts: [group('.js')],
-      totals: {
-        added: 20,
-        removed: 6,
-        stagedAdded: 8,
-        stagedRemoved: 2,
-        staged: 2,
-        remaining: 4,
+  try {
+    setIconMode('emoji');
+    const group = (key) => ({
+      key,
+      added: 10,
+      removed: 3,
+      stagedAdded: 4,
+      stagedRemoved: 1,
+      staged: 1,
+      remaining: 2,
+      date: '2 days ago',
+    });
+    const model = {
+      diffs: {
+        files: 4,
+        dirs: [group('lib')],
+        exts: [group('.js')],
+        totals: {
+          added: 20,
+          removed: 6,
+          stagedAdded: 8,
+          stagedRemoved: 2,
+          staged: 2,
+          remaining: 4,
+        },
+        activity: { minutes: [], live: false },
+        delta: null,
       },
-      activity: { minutes: [], live: false },
-      delta: null,
-    },
-  };
-  const tile = { key: 'd', title: 'diffs' };
-  const block = diffsBlock(model, 40, 6, { now: 1, frame: 0 }, tile);
-  const text = (line) => line.map((part) => part.text).join('');
-  const lines = block.lines.map(text);
-  const header = text(block.titleLine);
-  const folder = lines.find((line) => line.includes('lib'));
-  const ext = lines.find((line) => line.includes('*.js'));
-  const end = (line, value) => {
-    const at = line.lastIndexOf(value);
-    return visibleWidth(line.slice(0, at + value.length));
-  };
-  assert.equal(header.startsWith('diffs'), true);
-  assert.equal(header.includes('total'), false);
-  assert.equal(end(header, '+8/20'), end(folder, '+4/10'));
-  assert.equal(end(header, '-2/6'), end(folder, '-1/3'));
-  assert.equal(end(header, '2/4'), end(folder, '1/2'));
-  assert.equal(header.includes('3h ago'), false);
-  assert.ok(folder.includes('2d ago'));
-  model.diffs.delta = { added: 4, removed: 0, at: 1 };
-  const live = diffsBlock(model, 40, 6, { now: 1, frame: 0 }, tile);
-  const liveHeader = text(live.titleLine);
-  assert.equal(liveHeader.includes('3h ago'), false);
-  assert.ok(liveHeader.includes('▲+4'));
-  const mark = live.titleLine.find((part) => part.text === '▲+4');
-  assert.equal(mark.tone, 'add');
-  assert.match(folder, /📁 lib/);
-  assert.equal(folder.includes('📁  '), false);
-  assert.match(ext, /^js \*\.js/);
-  const jsLine = block.lines.find((line) =>
-    line.some((part) => part.text === 'js'),
-  );
-  const jsIcon = jsLine.find((part) => part.text === 'js');
-  assert.deepEqual(jsIcon.bg, badgeColors('yellow').bg);
-  assert.equal(ext.indexOf('*.js'), folder.indexOf('lib'));
-  assert.equal(visibleWidth(header), 40);
-  assert.equal(visibleWidth(folder), 40);
-  const trend = text(block.footer);
-  assert.equal(trend.startsWith('activity '), true);
-  assert.equal(trend.startsWith('activity  '), false);
-  assert.equal(visibleWidth(trend), 41);
-  assert.equal(block.footer[0].tone, 'sha');
-  const trace = block.footer.find((part) => part.text === '─');
-  assert.equal(trace.tone, 'sha');
+    };
+    const tile = { key: 'd', title: 'diffs' };
+    const block = diffsBlock(model, 40, 6, { now: 1, frame: 0 }, tile);
+    const text = (line) => line.map((part) => part.text).join('');
+    const lines = block.lines.map(text);
+    const header = text(block.titleLine);
+    const folder = lines.find((line) => line.includes('lib'));
+    const ext = lines.find((line) => line.includes('*.js'));
+    const end = (line, value) => {
+      const at = line.lastIndexOf(value);
+      return visibleWidth(line.slice(0, at + value.length));
+    };
+    assert.equal(header.startsWith('diffs'), true);
+    assert.equal(header.includes('total'), false);
+    assert.equal(end(header, '+8/20'), end(folder, '+4/10'));
+    assert.equal(end(header, '-2/6'), end(folder, '-1/3'));
+    assert.equal(end(header, '2/4'), end(folder, '1/2'));
+    assert.equal(header.includes('3h ago'), false);
+    assert.ok(folder.includes('2d ago'));
+    model.diffs.delta = { added: 4, removed: 0, at: 1 };
+    const live = diffsBlock(model, 40, 6, { now: 1, frame: 0 }, tile);
+    const liveHeader = text(live.titleLine);
+    assert.equal(liveHeader.includes('3h ago'), false);
+    assert.ok(liveHeader.includes('▲+4'));
+    const mark = live.titleLine.find((part) => part.text === '▲+4');
+    assert.equal(mark.tone, 'add');
+    assert.match(folder, /📁 lib/);
+    assert.equal(folder.includes('📁  '), false);
+    assert.match(ext, /^js \*\.js/);
+    const jsLine = block.lines.find((line) =>
+      line.some((part) => part.text === 'js'),
+    );
+    const jsIcon = jsLine.find((part) => part.text === 'js');
+    assert.deepEqual(jsIcon.bg, badgeColors('yellow').bg);
+    assert.equal(ext.indexOf('*.js'), folder.indexOf('lib'));
+    assert.equal(visibleWidth(header), 40);
+    assert.equal(visibleWidth(folder), 40);
+    const trend = text(block.footer);
+    assert.equal(trend.startsWith('activity '), true);
+    assert.equal(trend.startsWith('activity  '), false);
+    assert.equal(visibleWidth(trend), 41);
+    assert.equal(block.footer[0].tone, 'sha');
+    const trace = block.footer.find((part) => part.text === '─');
+    assert.equal(trace.tone, 'sha');
+  } finally {
+    setIconMode('nerd');
+  }
 });
 
 test('diff activity scrolls minutes left and blinks the current one', () => {

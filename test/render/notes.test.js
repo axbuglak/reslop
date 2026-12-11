@@ -857,7 +857,7 @@ test('editor scrolls a long line instead of wrapping it', () => {
   assert.equal(frame.cursor.x, 13);
 });
 
-test('unit pane marks the current block and keeps other diffs', () => {
+test('unit pane marks every changed line and keeps other diffs', () => {
   const item = {
     origin: 'unstaged',
     file: { newPath: 'a.js', oldPath: 'a.js', isBinary: false },
@@ -912,8 +912,7 @@ test('unit pane marks the current block and keeps other diffs', () => {
   const body = frame.rows.join('\n');
   assert.match(body, /- old/);
   assert.match(body, /\+ new/);
-  assert.match(body, / {2}later/);
-  assert.ok(!body.includes('+ later'));
+  assert.match(body, /\+ later/);
   assert.ok(render.headerText(view).endsWith(`reslop ${version}: demo/a.js`));
   const footer = frame.rows[frame.rows.length - 1];
   assert.match(
